@@ -5,14 +5,14 @@ un réseau inventé — avec un but, un trajet qui avance, et un réseau qu'on
 renomme et qu'on retrouve en revenant. Sans publicité, sans score, et sans
 possibilité de perdre.
 
-→ <https://julienverstraet.github.io/funon/>
+→ <https://suite-compass.github.io/funon/>
 
 Cinquième application de la suite **Com'Pass**, après
-[Pictool](https://julienverstraet.github.io/pictool/) (fabriquer et imprimer
-des supports visuels), [Com'On](https://julienverstraet.github.io/comon/)
+[Pictool](https://suite-compass.github.io/pictool/) (fabriquer et imprimer
+des supports visuels), [Com'On](https://suite-compass.github.io/comon/)
 (parler avec des pictogrammes),
-[Time'On](https://julienverstraet.github.io/timeon/) (montrer le temps qui
-reste) et [Calm'On](https://julienverstraet.github.io/calmon/) (cinq jeux à
+[Time'On](https://suite-compass.github.io/timeon/) (montrer le temps qui
+reste) et [Calm'On](https://suite-compass.github.io/calmon/) (cinq jeux à
 toucher).
 
 **Fun'On n'est pas « le jeu du métro », c'est l'application de jeux.** Le métro
@@ -703,7 +703,7 @@ Ce qui est gardé l'est dans le `localStorage` du navigateur, préfixé `funon.`
 | `funon.paires-v1`, `funon.paires-options` | les jeux créés (sans les photos), le thème, la taille et l’affichage choisis |
 
 **Attention au quota partagé.** Les cinq applications de la suite sont servies
-depuis la même origine `julienverstraet.github.io` : elles partagent **un seul
+depuis la même origine `suite-compass.github.io` : elles partagent **un seul
 `localStorage` d'environ 5 Mo et un seul quota**. Un réseau de quelques
 dizaines de stations ne pèse rien, mais `memoire.js` attrape l'échec d'écriture
 et **le dit** dans un bandeau, plutôt que de laisser croire qu'un réseau est

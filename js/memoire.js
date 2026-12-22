@@ -13,7 +13,7 @@
    ---- Pourquoi ce fichier est plus bavard que celui de Calm'On ----
 
    Les cinq applications de la suite sont servies depuis la même origine
-   julienverstraet.github.io. Elles partagent donc UN SEUL localStorage,
+   suite-compass.github.io. Elles partagent donc UN SEUL localStorage,
    d'environ 5 Mo, et UN SEUL quota. Un réseau de quelques dizaines de
    stations ne pèse rien ; mais le jeu de briques qui viendra ensuite
    pourrait stocker des constructions, et c'est lui qui remplira
