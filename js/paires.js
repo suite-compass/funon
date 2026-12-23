@@ -198,6 +198,21 @@
     c.restore();
   }
 
+  /* L'image du menu : deux cœurs retrouvés parmi six cartes. Dessinée ici,
+     et non demandée à ARASAAC : le menu s'ouvre avant tout choix. */
+  function image(){
+    const carte=(i,vue)=>{
+      const x=72+i%3*118,y=20+(i>2)*154;
+      return '<g transform="translate('+x+' '+y+')">'+(vue?
+        '<rect width="100" height="146" rx="12" fill="#EEFAF2" stroke="#1E8E52" stroke-width="5"/>'+
+        '<path d="M50 112C-6 76 16 32 50 60C84 32 106 76 50 112z" fill="#EC504B"/>'+
+        '<circle cx="80" cy="21" r="13" fill="#1E8E52"/><path d="M74 21l4.5 4.5 8-9" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>':
+        '<rect width="100" height="146" rx="12" fill="#DCE5EE" stroke="#7A8FA6" stroke-width="4"/>'+
+        '<rect x="33" y="56" width="34" height="34" rx="5" transform="rotate(45 50 73)" fill="#fff" stroke="#7A8FA6" stroke-width="4"/>')+'</g>';
+    };
+    return Menu.trace('<rect width="480" height="340" fill="#FFF4D6"/>'+[0,1,2,3,4,5].map(i=>carte(i,i===1||i===3)).join(''));
+  }
+
   /* La partie reste en mémoire pendant les changements de jeu. */
   let session=null;
 
@@ -813,5 +828,5 @@
       if(observation)observation.disconnect();
     }};
   }
-  global.Jeux.paires={nom:'Paires',reglages:[],description:'Retrouver les images identiques : paires, loto ou images à trouver',vignette,creer};
+  global.Jeux.paires={nom:'Paires',reglages:[],description:'Retrouver les images identiques.',vignette,image,creer};
 })(window);

@@ -785,6 +785,38 @@
     c.restore();
   }
 
+  /* L'image du menu : un coloriage à moitié fait, et le crayon. */
+  function image(){
+    return Menu.toile(c=>{
+      const m=preparerImage(imagesCodees.find(x=>x.id==='papillon')),k=.3,x=40,y=35;
+      c.fillStyle='#FFF4D6';c.fillRect(0,0,480,340);
+      c.fillStyle='#9fb1c4';c.fillRect(x-2,y-2,L*k+4,H*k+4);
+      c.fillStyle='#fff';c.fillRect(x,y,L*k,H*k);
+      /* Les contours se font sur une feuille à part : ils effacent ce qui
+         passe dessous, comme dans le jeu. */
+      const feuille=document.createElement('canvas');
+      feuille.width=L*k*2;feuille.height=H*k*2;
+      const f=feuille.getContext('2d');f.scale(k*2,k*2);
+      contours(f,m,13);
+      c.save();c.beginPath();c.rect(x,y,L*k,H*k);c.clip();
+      c.translate(x,y);c.scale(k,k);
+      m.liste.forEach((z,i)=>{
+        /* La moitié gauche et le corps ont leurs couleurs. */
+        if(i&&(i%2||i>8))peindreZone(c,m,i,z.c);
+      });
+      c.restore();
+      c.drawImage(feuille,x,y,L*k,H*k);
+      c.translate(322,232);c.rotate(-.62);
+      c.lineJoin='round';
+      c.fillStyle='#f2cf9f';c.beginPath();c.moveTo(0,0);c.lineTo(36,-19);c.lineTo(36,19);c.closePath();c.fill();
+      c.fillStyle='#368aeb';c.fillRect(35,-19,100,38);
+      c.fillStyle='#2a6fc4';c.fillRect(35,6,100,13);
+      c.fillStyle='#c9d6e3';c.fillRect(135,-19,10,38);
+      c.fillStyle='#ec504b';c.fillRect(145,-19,17,38);
+      c.fillStyle='#368aeb';c.beginPath();c.moveTo(0,0);c.lineTo(14,-7.4);c.lineTo(14,7.4);c.closePath();c.fill();
+    });
+  }
+
   /* Même principe que Briques : un dessin en cours, qui reste en mémoire
      pendant les changements de jeu. Seul le bouton « Dans Dessin » le
      copie dans la collection. */
@@ -1462,5 +1494,5 @@
       if(observation)observation.disconnect();
     }};
   }
-  global.Jeux.dessin={nom:'Dessin',reglages:[],description:'Dessiner, colorier et tracer librement',vignette,creer};
+  global.Jeux.dessin={nom:'Dessin',reglages:[],description:'Dessiner, colorier ou suivre un chemin.',vignette,image,creer};
 })(window);

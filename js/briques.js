@@ -162,6 +162,23 @@
     const t=w*.36;
     brique(c,w*.14,h*.5,t,'#f8c440'); brique(c,w*.5,h*.5,t,'#3fbca7');brique(c,w*.32,h*.14,t,'#ec504b');
   }
+  /* L'image du menu : la maison des modèles, à une brique de la fin. */
+  function image(){
+    return Menu.toile(c=>{
+      const t=39,x0=64,y0=58,manque=[5,1];
+      rect(c,0,0,480,340,0,'#FFF4D6');
+      rect(c,30,y0+7*t-2,420,14,7,'#A2D949');
+      const lignes=modeles[7][1];
+      for(let y=lignes.length-1;y>=0;y--)[...lignes[y]].forEach((lettre,x)=>{
+        if(lettre!=='.'&&(x!==manque[0]||y!==manque[1]))brique(c,x0+x*t,y0+y*t,t,palette[teintes.indexOf(lettre)][1]);
+      });
+      c.strokeStyle='#7A4E00';c.lineWidth=3;c.setLineDash([7,6]);
+      c.strokeRect(x0+manque[0]*t+2,y0+manque[1]*t+1,t-4,t-5);
+      c.setLineDash([]);
+      c.translate(348,42);c.rotate(.2);
+      brique(c,0,0,58,palette[0][1]);
+    });
+  }
   function dessin(modele,w,h,enrichi=false){
     let grille=Array(w*h).fill(0);
     const variantes=w>=14?details:compacts;
@@ -861,5 +878,5 @@
     maj();
     return {statique:true,mesurer,arreter:terminerGeste,detruire(){session={d,initial,hist,indice};global.removeEventListener('beforeunload',prevenirFermeture);terminerGeste(false);oublierImage();theme.disconnect();paysage.onchange=null;if(observation)observation.disconnect();}};
   }
-  global.Jeux.briques={nom:'Briques',reglages:['briques'],description:'Construire avec des briques colorées',vignette,creer};
+  global.Jeux.briques={nom:'Briques',reglages:['briques'],description:'Construire avec des briques de couleur.',vignette,image,creer};
 })(window);

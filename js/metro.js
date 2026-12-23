@@ -330,6 +330,47 @@
     }
   }
 
+  /* ============ L'image du menu ============
+     Ce qu'on voit de la cabine, en plus simple : la voie, les deux quais,
+     le tunnel, et dessous la manette avec trois boutons. */
+  function image() {
+    return Menu.trace(
+      '<rect width="480" height="340" fill="#16202C"/>' +
+      '<clipPath id="menu-vitre"><rect x="12" y="11" width="456" height="236" rx="18"/></clipPath>' +
+      '<g clip-path="url(#menu-vitre)">' +
+        '<rect width="480" height="250" fill="#40566B"/>' +
+        /* la voûte et ses deux rampes de lumière */
+        '<path d="M0 0H480V20L306 104H174L0 20z" fill="#33475A"/>' +
+        '<path d="M92 0H168L222 96H206zM388 0H312L258 96H274z" fill="#D9EAF2"/>' +
+        /* les murs carrelés et leur bandeau */
+        '<path d="M0 34L176 106V170L0 214zM480 34L304 106V170L480 214z" fill="#E4ECF2"/>' +
+        '<path d="M0 60L176 116V128L0 92zM480 60L304 116V128L480 92z" fill="#2F62A8"/>' +
+        /* le tunnel */
+        '<path d="M176 176V122Q176 82 240 82T304 122V176z" fill="#0B1119" stroke="#6F859B" stroke-width="7"/>' +
+        /* la voie, les quais et leur bande jaune */
+        '<path d="M178 172H302L404 250H76z" fill="#2B3541"/>' +
+        '<path d="M0 206L176 168H186L64 250H0zM480 206L304 168H294L416 250H480z" fill="#9AA9B8"/>' +
+        '<path d="M181 170L70 250M299 170L410 250" stroke="#FFC23D" stroke-width="9"/>' +
+        '<path d="M196 184H284M180 201H300M158 224H322" stroke="#566575" stroke-width="7"/>' +
+        '<path d="M224 172L166 250M256 172L314 250" stroke="#D5E0EE" stroke-width="6" stroke-linecap="round"/>' +
+        /* le panneau de la ligne */
+        '<rect x="146" y="38" width="188" height="42" rx="7" fill="#1F4E96" stroke="#fff" stroke-width="3"/>' +
+        '<circle cx="169" cy="59" r="14" fill="#D64541"/>' +
+        '<text x="169" y="66" class="menu-lettre" font-size="20" fill="#fff">A</text>' +
+        '<text x="256" y="67" class="menu-lettre" font-size="23" fill="#fff">Station</text>' +
+      '</g>' +
+      '<rect x="12" y="11" width="456" height="236" rx="18" fill="none" stroke="#70859A" stroke-width="5"/>' +
+      /* le tableau de bord */
+      '<path d="M0 258H480V340H0z" fill="#33445A"/>' +
+      '<rect x="44" y="264" width="42" height="70" rx="12" fill="#C9D6E3"/>' +
+      '<rect x="30" y="270" width="70" height="27" rx="9" fill="#16202C" stroke="#fff" stroke-width="2"/>' +
+      '<path d="M46 283.5H84" stroke="#fff" stroke-width="4" stroke-linecap="round"/>' +
+      '<rect x="132" y="291" width="136" height="16" rx="8" fill="#1B2733"/><rect x="132" y="291" width="88" height="16" rx="8" fill="#4FD08A"/>' +
+      '<circle cx="318" cy="299" r="23" fill="#4FD08A" stroke="#fff" stroke-width="3"/>' +
+      '<circle cx="376" cy="299" r="23" fill="#FFC23D" stroke="#fff" stroke-width="3"/>' +
+      '<circle cx="434" cy="299" r="23" fill="#EC504B" stroke="#fff" stroke-width="3"/>');
+  }
+
   /* ============ Le jeu ============ */
 
   /* ============ La matière ============
@@ -5988,7 +6029,7 @@
       var t = e.target;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' ||
                 t.tagName === 'SELECT' || t.isContentEditable)) return;
-      if (document.querySelector('dialog[open]')) return;
+      if (document.querySelector('dialog[open]') || Menu.ouvert()) return;
       if (t === manip) return;                    /* déjà traité */
 
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
@@ -6035,10 +6076,11 @@
 
   Jeux.metro = {
     nom: 'Métro',
-    description: 'Conduire une rame de métro',
+    description: 'Conduire une rame, de station en station.',
     /* Les groupes du panneau de réglages que ce jeu-ci revendique. */
     reglages: ['rame','station'],
     vignette: vignette,
+    image: image,
     creer: creer
   };
 })(window);

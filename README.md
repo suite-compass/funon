@@ -16,8 +16,13 @@ reste) et [Calm'On](https://suite-compass.github.io/calmon/) (cinq jeux à
 toucher).
 
 **Fun'On n'est pas « le jeu du métro », c'est l'application de jeux.** Le métro
-est le premier. **Briques**, **Dessin** et **Paires** l'ont rejoint, et
-l'application s'ouvre sur Dessin.
+est le premier. **Briques**, **Dessin** et **Paires** l'ont rejoint.
+
+**Fun'On s'ouvre sur un menu** : une carte par jeu, avec une image et une phrase,
+qui peut être lue à voix haute. Le logo Fun'On y ramène à tout moment. Le jeu en
+cours est mis en pause et reprend où on l'a laissé. Dans **Réglages**,
+**À l'ouverture** permet d'arriver directement dans le dernier jeu, et une adresse
+comme `?jeu=metro` ouvre celui qu'elle nomme.
 
 **Paires** fait retrouver des images identiques de trois façons : des cartes à
 retourner, un loto où l'on glisse la carte tirée, et trois images à trouver
@@ -697,7 +702,7 @@ Ce qui est gardé l'est dans le `localStorage` du navigateur, préfixé `funon.`
 |---|---|
 | `funon.reseau` | les lignes, leurs couleurs, leurs stations, dans l'ordre |
 | `funon.mode` | promenade, conduite ou précision |
-| `funon.reglages` | son, annonces, mouvement, thème |
+| `funon.reglages` | son, annonces, mouvement, thème, ouverture et dernier jeu |
 | `funon.briques-v1`, `funon.briques-options` | les constructions enregistrées, l’affichage choisi |
 | `funon.dessin-v1`, `funon.dessin-options` | les dessins enregistrés, l’affichage des repères |
 | `funon.paires-v1`, `funon.paires-options` | les jeux créés (sans les photos), le thème, la taille et l’affichage choisis |
@@ -774,6 +779,7 @@ JavaScript simple, des commentaires en français qui expliquent **pourquoi**.
 | `js/briques.js` | Briques : plateau, modèles et collection |
 | `js/dessin.js` | Dessin : feuille, coloriages, tracés et collection |
 | `js/paires.js` | Paires : thèmes ARASAAC, paires, loto, images à trouver et jeux créés |
+| `js/menu.js` | le menu d'ouverture, dont chaque jeu dessine l'image |
 | `js/app.js` | le sélecteur de jeux, la boucle, le thème |
 
 **Le contrat des jeux** est décrit en tête de `js/app.js` : un jeu se déclare

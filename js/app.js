@@ -30,13 +30,16 @@
    boutons ; le jeu de briques a sa grille et sa palette. Imposer une
    forme unique coûterait plus cher que de donner une boîte vide.
 
-   ---- Et ce qui ne change pas ----
+   ---- L'ouverture ----
 
-   On ouvre toujours sur Dessin, comme Time'On ouvre sur son minuteur :
-   même écran à chaque fois, et une feuille où le premier contact laisse
-   déjà une trace. Ouvrir l'application ne doit pas commencer par un
-   choix. Les autres jeux gardent leur place dans le sélecteur, et un
-   lien direct (?jeu=metro) ouvre celui qu'il nomme. */
+   L'application s'ouvre sur un menu : une image, un nom et une phrase par
+   jeu (js/menu.js). Elle s'ouvrait auparavant sur Dessin, sans rien dire
+   des trois autres jeux ni de ce qu'on y fait.
+
+   Le menu ne ferme pas le jeu en cours : il le met en pause et le cache.
+   La même carte le rend tel quel, rame en marche ou feuille commencée.
+   Le logo y ramène, un lien direct (?jeu=metro) ouvre le jeu qu'il nomme,
+   et le réglage « À l'ouverture » permet d'arriver dans le dernier jeu. */
 (function (global) {
   'use strict';
 
@@ -46,14 +49,11 @@
      fois. Chaque jeu garde sa place. */
   var ORDRE = ['metro', 'briques', 'dessin', 'paires'];
 
-  /* Le jeu d'ouverture est à part de l'ordre : le changer ne doit pas
-     déplacer les boutons que l'on a appris à trouver. */
-  var DEPART = 'dessin';
-
   var scene;
   var instance = null, cleCourante = '';
   var animation = 0, dernierTemps = 0;
   var enPause = false;
+  var auMenu = false;
   var profondeurPause = 0;
 
   /* ============ Le rendu ============ */
@@ -67,7 +67,7 @@
   }
 
   function ajuster() {
-    if (instance) instance.mesurer();
+    if (instance && !Menu.ouvert()) instance.mesurer();
   }
 
   /* ============ La boucle ============ */
@@ -135,34 +135,60 @@
 
   /* ============ Les jeux ============ */
 
-  function choisir(cle, forcer) {
-    if (!Jeux[cle]) cle = DEPART;
-    if (cle === cleCourante && !forcer) return;
+  /* Ce qui dépend du jeu affiché, et disparaît donc au menu (cle vide).
 
-    if (instance) {
-      instance.arreter();
-      if (instance.detruire) instance.detruire();
-    }
-    arreterBoucle();
-    cleCourante = cle;
+     Les réglages propres à ce jeu-là, et eux seuls. Un jeu déclare ce qui
+     le concerne ; le panneau masque le reste. Sans cela, on proposerait de
+     choisir la couleur des rames dans un jeu qui n'a pas de rames — et le
+     panneau entier perdrait sa crédibilité. */
+  function cadrer(cle) {
     document.body.dataset.jeu = cle;
     document.querySelectorAll('[data-conduite]').forEach(function (e) { e.hidden = cle !== 'metro'; });
-    instance = Jeux[cle].creer(scene);
+    Reglages.groupesDuJeu(cle ? Jeux[cle].reglages || [] : []);
+    document.querySelectorAll('.jeu').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.dataset.cle === cle ? 'true' : 'false');
+    });
+  }
 
-    /* Les réglages propres à ce jeu-là, et eux seuls. Un jeu déclare ce
-       qui le concerne ; le panneau masque le reste. Sans cela, le jour
-       où un second jeu arrive, on proposerait de choisir la couleur des
-       rames dans un jeu qui n'a pas de rames — et le panneau entier
-       perdrait sa crédibilité. */
-    Reglages.groupesDuJeu(Jeux[cle].reglages || []);
+  function choisir(cle) {
+    if (cle === cleCourante && !Menu.ouvert()) return;
 
-    var boutons = document.querySelectorAll('.jeu');
-    for (var i = 0; i < boutons.length; i++) {
-      boutons[i].setAttribute('aria-pressed', boutons[i].dataset.cle === cle ? 'true' : 'false');
+    /* La scène redevient visible avant tout : un jeu se construit et se
+       mesure dans la place qu'il occupe. */
+    Menu.fermer();
+    if (cle !== cleCourante) {
+      if (instance) {
+        instance.arreter();
+        if (instance.detruire) instance.detruire();
+      }
+      arreterBoucle();
+      cleCourante = cle;
+      cadrer(cle);
+      instance = Jeux[cle].creer(scene);
+      Reglages.retenirJeu(cle);
+    } else {
+      cadrer(cle);
     }
 
+    if (auMenu) { auMenu = false; pause(false); }
     lancerBoucle();
     ajuster();
+  }
+
+  /* Le menu est une raison de s'arrêter comme une autre : il se compte
+     avec les panneaux et l'arrière-plan. */
+  function versMenu() {
+    if (!auMenu) { auMenu = true; pause(true); }
+    cadrer('');
+  }
+
+  /* Une carte du menu. Le toucher est un vrai geste : c'est le moment
+     d'autoriser la voix, avant que la rame annonce sa première station. */
+  function entrer(cle) {
+    if (cle === 'metro' && Reglages.courant().annonces === 'voix') Voix.amorcer();
+    choisir(cle);
+    var b = document.querySelector('.jeu[aria-pressed="true"]');
+    if (b) b.focus({ preventScroll: true });
   }
 
   function construireSelecteur() {
@@ -277,9 +303,13 @@
 
     construireSelecteur();
 
-    /* Un lien direct peut ouvrir un jeu. Sinon, commencer par Dessin. */
-    const demandeJeu = new URLSearchParams(global.location.search).get('jeu');
-    choisir(ORDRE.includes(demandeJeu) ? demandeJeu : DEPART, true);
+    Menu.brancher(ORDRE, entrer, versMenu);
+
+    /* Un lien direct, ou le dernier jeu si on l'a demandé. Sinon, le menu. */
+    var jeuDemande = new URLSearchParams(global.location.search).get('jeu');
+    if (ORDRE.indexOf(jeuDemande) < 0 && Reglages.courant().ouverture === 'jeu') jeuDemande = Reglages.courant().jeu;
+    if (ORDRE.indexOf(jeuDemande) >= 0) choisir(jeuDemande);
+    else { versMenu(); Menu.montrer(); }
 
     /* ResizeObserver plutôt que l'événement resize : il voit aussi le
        passage en plein écran, la rotation et l'apparition des barres

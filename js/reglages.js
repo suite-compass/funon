@@ -70,6 +70,10 @@
     resonance: false,
     retroviseur: true,
     rame: 'bleu',
+    /* Ce qu'on voit en ouvrant l'application : le menu, ou le dernier jeu.
+       Une adresse directe (?jeu=metro) l'emporte toujours. */
+    ouverture: 'menu',
+    jeu: '',
     theme: 'appareil'
   };
 
@@ -108,6 +112,8 @@
     reglages.resonance = garde.resonance === true;
     reglages.retroviseur = garde.retroviseur !== false;
     reglages.rame      = valide(garde.rame, COULEURS_RAME, 'bleu');
+    reglages.ouverture = valide(garde.ouverture, ['menu', 'jeu'], 'menu');
+    reglages.jeu       = typeof garde.jeu === 'string' ? garde.jeu : '';
     reglages.theme     = valide(garde.theme, ['appareil', 'clair', 'sombre'], 'appareil');
 
     modeInitial = valide(Memoire.lire('mode', ''), MODES, 'promenade');
@@ -129,8 +135,18 @@
       resonance: reglages.resonance,
       retroviseur: reglages.retroviseur,
       rame: reglages.rame,
+      ouverture: reglages.ouverture,
+      jeu: reglages.jeu,
       theme: reglages.theme
     });
+  }
+
+  /* Le dernier jeu ouvert. On ne l'écrit que si le réglage s'en sert :
+     ouvrir un jeu ne doit pas, à lui seul, réclamer de la mémoire. */
+  function retenirJeu(cle) {
+    if (cle === reglages.jeu) return;
+    reglages.jeu = cle;
+    if (reglages.ouverture === 'jeu') enregistrer();
   }
 
   function courant() { return reglages; }
@@ -191,6 +207,7 @@
     $('resonance').checked = reglages.resonance;
     $('retroviseur').checked = reglages.retroviseur;
     cocher('rame', reglages.rame);
+    cocher('ouverture', reglages.ouverture);
     cocher('theme', reglages.theme);
 
     remplirVoix();
@@ -256,6 +273,9 @@
       enregistrer();
     } else if (cible.name === 'rame') {
       reglages.rame = cible.value;
+      enregistrer();
+    } else if (cible.name === 'ouverture') {
+      reglages.ouverture = cible.value;
       enregistrer();
     } else if (cible.name === 'theme') {
       appliquerTheme(cible.value);
@@ -323,6 +343,7 @@
        proposer : il ferait douter de tous les autres. */
     groupesDuJeu: groupesDuJeu,
     brancher: brancher,
+    retenirJeu: retenirJeu,
     ouvrir: ouvrir
   };
 })(window);

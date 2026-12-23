@@ -61,8 +61,8 @@
 
   // Les identifiants sont conservés sur cet appareil. On ne garde jamais
   // un objet de synthèse provenant d'une ancienne liste pour parler.
-  var preference = '', debit = 'normal', actualiser = null;
-  var envoi = 0, numero = 0, enCours = false;
+  var preference = '', debit = 'normal', auditeurs = [];
+  var envoi = 0, numero = 0, enCours = false, lecture = null;
 
   function cle(v) { return v.voiceURI || (v.lang + '|' + v.name); }
 
@@ -96,7 +96,7 @@
       return rang(a) - rang(b) || (a.name || '').localeCompare(b.name || '');
     });
     choisir();
-    if (actualiser) actualiser();
+    auditeurs.forEach(function (f) { f(); });
   }
 
   if (moteur) {
@@ -170,7 +170,8 @@
     return false;
   }
 
-  function dire(texte, essai) {
+  /* « fin » est appelée quand la lecture s'achève, ou échoue. */
+  function dire(texte, essai, fin) {
     if (!moteur || !texte || (!souhait && !essai)) return;
     if (!valide(choisie)) recharger();
     if (!choisie) return;
@@ -179,7 +180,8 @@
       if (jeton !== numero || document.hidden || (!essai && !souhait)) return;
       var v = valide(choisie);
       if (!v) return;
-      var u = new SpeechSynthesisUtterance(texte);
+      /* On la garde : sans référence, Chrome l'oublie parfois avant la fin. */
+      var u = lecture = new SpeechSynthesisUtterance(texte);
       u.voice = v;
       u.lang = v.lang;
       u.rate = debit === 'pose' ? 0.82 : 0.95;
@@ -187,7 +189,11 @@
       u.onstart = function () {
         if (jeton === numero) { enCours = true; noter('parle'); }
       };
-      u.onend = function () { if (jeton === numero) enCours = false; };
+      u.onend = function () {
+        if (jeton !== numero) return;
+        enCours = false;
+        if (fin) fin();
+      };
       u.onerror = function (e) {
         u.onend();
         noter((e && e.error) || 'interruption');
@@ -248,7 +254,7 @@
     disponible: disponible,
     configurer: configurer,
     liste: liste,
-    auChangement: function (f) { actualiser = f; },
+    auChangement: function (f) { auditeurs.push(f); },
     parle: function () { return enCours && synth.speaking; },
     regler: regler,
     enMarche: enMarche,
