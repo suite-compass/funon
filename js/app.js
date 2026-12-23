@@ -45,9 +45,9 @@
 
   function $(id) { return document.getElementById(id); }
 
-  /* L'ordre du sélecteur, et il ne change jamais : même geste à chaque
-     fois. Chaque jeu garde sa place. */
-  var ORDRE = ['metro', 'briques', 'dessin', 'paires'];
+  /* L'ordre du menu et du sélecteur : alphabétique, donc retrouvable sans
+     l'avoir appris. Un jeu ajouté se range à sa lettre. */
+  var ORDRE = ['briques', 'dessin', 'echelles', 'metro', 'paires'];
 
   var scene;
   var instance = null, cleCourante = '';
@@ -303,6 +303,9 @@
 
     construireSelecteur();
 
+    /* Un jeu dont le fichier n'est pas arrivé manque à l'appel, sans
+       emporter le menu avec lui. */
+    ORDRE = ORDRE.filter(function (cle) { return Jeux[cle]; });
     Menu.brancher(ORDRE, entrer, versMenu);
 
     /* Un lien direct, ou le dernier jeu si on l'a demandé. Sinon, le menu. */

@@ -315,6 +315,11 @@
          douce : on n'a alors rien à faire entendre. */
       Son.reveiller();
       if (document.body.dataset.jeu === 'briques') Son.brique();
+      else if (document.body.dataset.jeu === 'echelles') {
+        Son.echelle();
+        setTimeout(Son.serpent, 1500);
+        setTimeout(Son.bravo, 3000);
+      }
       else Son.essai();
     });
 

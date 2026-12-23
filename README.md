@@ -1,3 +1,5 @@
+| `js/echelles.js` | Échelles : plateaux, dé, tours de jeu et dessins en SVG |
+| `funon.echelles-options` | la taille du plateau et l’affichage choisis (ni les parties, ni les joueurs) |
 # Fun'On
 
 **Des jeux, sans rien installer.** Le premier : conduire une rame de métro sur
@@ -16,7 +18,7 @@ reste) et [Calm'On](https://suite-compass.github.io/calmon/) (cinq jeux à
 toucher).
 
 **Fun'On n'est pas « le jeu du métro », c'est l'application de jeux.** Le métro
-est le premier. **Briques**, **Dessin** et **Paires** l'ont rejoint.
+est le premier. **Briques**, **Dessin**, **Échelles** et **Paires** l'ont rejoint.
 
 **Fun'On s'ouvre sur un menu** : une carte par jeu, avec une image et une phrase,
 qui peut être lue à voix haute. Le logo Fun'On y ramène à tout moment. Le jeu en
@@ -28,6 +30,18 @@ comme `?jeu=metro` ouvre celui qu'elle nomme.
 retourner, un loto où l'on glisse la carte tirée, et trois images à trouver
 parmi beaucoup d'autres. Douze thèmes sont prêts, et l'on peut créer ses jeux
 avec des pictogrammes ou des photos.
+
+**Échelles** est le jeu des serpents et des échelles, d'une à quatre personnes.
+Il sert à jouer ensemble et à attendre son tour. Le jeu demande combien de
+joueurs participent, puis chacun choisit sa couleur ; seuls les pions qui jouent
+restent affichés. Le dé prend la couleur de la personne qui joue, et chaque
+joueur lit « à toi », « ensuite » ou « attend ». Le dé ne répond pas tant que le
+pion avance ni tant qu'on continue de le toucher, pour que personne ne prenne le
+tour du suivant. Ni gagnant, ni classement : la partie continue jusqu'à ce que
+tout le monde soit à l'arrivée.
+
+Dans le menu et en haut de l'écran, les jeux sont rangés **par ordre
+alphabétique**.
 
 ## Pourquoi ce jeu-là
 

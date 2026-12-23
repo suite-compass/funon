@@ -216,19 +216,3 @@
 
 /* Paires ne fait aucun bruit : ne pas proposer de réglage du son ici. */
 body[data-jeu=paires] .groupe:has(#seg-son) {display:none}
-
-/* ---- Quatre jeux dans l'en-tête ----
-   Quand la largeur manque, le nom passe sous l'image : chaque jeu garde
-   l'une et l'autre, et sa place. */
-@media (max-width:480px), (min-width:565px) and (max-width:739px) and (max-height:500px), (min-width:740px) and (max-width:1010px) {
-  .jeux {gap:4px}
-  .jeux .jeu {flex-direction:column;justify-content:center;gap:1px;min-width:56px;min-height:44px;padding:1px 6px;font-size:11px;line-height:1.1}
-  .jeux .jeu canvas {width:25px;height:25px;border-radius:6px}
-}
-@media (max-width:480px) {
-  .jeux .jeu {flex:0 1 84px}
-}
-@media (min-width:565px) and (max-width:739px) and (max-height:500px) {
-  .jeux {left:38.3%;gap:1px}
-  .jeux .jeu {min-width:48px;padding:1px 2px}
-}

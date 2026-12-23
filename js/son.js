@@ -586,8 +586,55 @@
     note('sine', 540, 255, .075, .095);
   }
 
+  /* ---- Échelles ----
+     Trois sons, et pas un de plus : ni le dé ni les pas du pion n'en font.
+     L'échelle monte note par note, comme un xylophone. Le serpent descend
+     en ondulant et rebondit au bout : redescendre doit faire sourire, pas
+     sonner comme une faute. */
+  function melodie(notes, volume) {
+    if (!actif() || !reveiller()) return;
+    notes.forEach(function (n) {
+      placeLibre();
+      note('triangle', n[0], n[0], n[2], volume, null, n[1]);
+    });
+  }
+
+  function echelle() {
+    melodie([[523, 0, .3], [587, .18, .3], [659, .36, .3], [784, .54, .3], [1047, .74, .5]], .12);
+  }
+
+  function serpent() {
+    if (!actif() || !reveiller()) return;
+    placeLibre();
+    var t = ctx.currentTime, duree = .95;
+    var osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(760, t);
+    [900, 700, 770, 560, 620, 430, 470, 300].forEach(function (f, i) {
+      osc.frequency.exponentialRampToValueAtTime(f, t + duree * (i + 1) / 8);
+    });
+    gain.gain.setValueAtTime(.0001, t);
+    gain.gain.linearRampToValueAtTime(.075, t + .04);
+    gain.gain.setValueAtTime(.075, t + duree - .15);
+    gain.gain.exponentialRampToValueAtTime(.0001, t + duree);
+    osc.connect(gain);
+    gain.connect(filtre);
+    osc.start(t);
+    osc.stop(t + duree + .05);
+    voix.push({ osc: osc, gain: gain, fin: t + duree + .05 });
+    placeLibre();
+    note('sine', 300, 590, .2, .08, null, duree);
+  }
+
+  function bravo() {
+    melodie([[784, 0, .3], [1047, .16, .3], [1319, .32, .34], [1047, .54, .7], [1319, .54, .7], [1568, .54, .8]], .07);
+  }
+
   global.Son = {
     brique: brique,
+    echelle: echelle,
+    serpent: serpent,
+    bravo: bravo,
     reveiller: reveiller,
     suspendre: suspendre,
     regler: regler,

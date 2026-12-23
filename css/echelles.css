@@ -1,0 +1,216 @@
+/* Échelles — mêmes places, mêmes seuils et mêmes dimensions que Briques,
+   Dessin et Paires. Les règles sont recopiées plutôt que partagées :
+   retoucher un jeu ne doit jamais déplacer les commandes de l'autre. */
+.echelles,.echelles * {box-sizing:border-box}
+.echelles {
+  flex:1;min-width:0;min-height:0;
+  display:grid;grid-template-columns:minmax(0,1fr) clamp(235px,22vw,318px);
+  gap:14px;padding:14px;color:var(--ui-texte);background:var(--fond);
+  font-size:15px;line-height:1.3;
+}
+.echelles .bt,.echelles button.joueur-e {
+  display:flex;align-items:center;justify-content:center;gap:7px;
+  min-height:44px;min-width:44px;border:1px solid var(--ui-bouton-bord);
+  color:var(--ui-texte);background:var(--ui-bouton);font-size:14px;font-weight:650;
+  padding:6px 11px;border-radius:12px;cursor:pointer;line-height:1.22;
+  touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+}
+.echelles .bt svg {flex:none;width:21px;height:21px}
+.echelles .bt[aria-pressed=true] {outline:2px solid var(--ui-choisi);outline-offset:1px}
+.echelles button:focus-visible {outline:3px solid var(--ui-focus)!important;outline-offset:1px}
+@media (hover:hover) {
+  .echelles :is(.bt,button.joueur-e):hover {border-color:var(--ui-texte)}
+}
+.echelles .bt[data-action=nouveau] {color:var(--ui-choisi);border-color:var(--ui-choisi);background:var(--plateau)}
+.atelier-e {display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-width:0;min-height:0;gap:10px}
+.barre-e,.info-e,.titre-e,.guides-e {display:flex;align-items:center;gap:8px}
+.espace-e {flex:1}
+.barre-e .bt:not(:has(span)) {padding:5px}
+.info-e {padding:0 5px;min-height:28px;gap:6px}
+.info-e strong {color:var(--ui-choisi);flex:none}
+.info-e span {font-size:14px;color:var(--ui-texte-fort)}
+
+/* ---- Le plateau ----
+   Clair dans les deux thèmes, comme les cartes de Paires et la feuille de
+   Dessin : les pions gardent les mêmes contrastes partout. */
+.table-e {position:relative;min-width:0;min-height:0;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.plateau-e {position:absolute;inset:0;display:block;width:100%;height:100%}
+.plateau-e text {font-family:var(--suite-font);font-weight:700;fill:#33475c}
+/* Deux pixels à toutes les tailles : les cases restent bien séparées sur
+   un grand plateau comme sur un petit écran. */
+.lignes-e {fill:none;stroke:#4f6680;stroke-width:2}
+.lignes-e path {vector-effect:non-scaling-stroke}
+.noms-e {font-size:21px;text-anchor:middle}
+.noms-e .depart-e {text-anchor:end}
+/* Le liseré garde les chiffres lisibles sous un serpent ou une échelle. */
+.numeros-e {display:none;paint-order:stroke;stroke:#fffdf5;stroke-width:6px;stroke-linejoin:round}
+.avec-numeros .numeros-e {display:block}
+.fleches-e {display:none;fill:none;stroke:#2f6fc2;stroke-width:7;stroke-linecap:round;stroke-linejoin:round}
+.fleches-e path:first-child {stroke:#fffdf5;stroke-width:15}
+.avec-reperes .fleches-e {display:block}
+.cible-e {fill:#2f6fc22e;stroke:#2f6fc2;stroke-width:8;visibility:hidden}
+.cible-e.vue-e {visibility:visible}
+.halo-e {fill:#ffffffd9;stroke:#142438;stroke-width:4;stroke-dasharray:9 6;visibility:hidden}
+.joue-e .halo-e {visibility:visible}
+
+/* ---- Le panneau ---- */
+.boite-e {background:var(--plateau);border:1px solid var(--ui-bord);border-radius:18px;display:flex;flex-direction:column;justify-content:safe center;gap:clamp(10px,2.4vh,24px);padding:clamp(12px,1.3vw,20px);overflow:auto}
+.titre-e {justify-content:space-between;font-size:17px}
+.titre-e span {font-size:14px;color:var(--ui-texte-fort);text-align:right}
+/* Deux rangées, même à deux joueurs : le dé ne bouge pas quand la partie
+   commence. */
+.joueurs-e {display:grid;grid-template-columns:repeat(var(--large,3),minmax(0,1fr));grid-auto-rows:1fr;--h:clamp(74px,11vh,96px);min-height:calc(var(--h)*2 + 10px);gap:10px}
+.joueur-e,.echelles button.joueur-e {position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:var(--h);padding:5px 2px;border:1px solid var(--ui-bouton-bord);border-radius:12px;font-size:14px;font-weight:650;line-height:1.15;text-align:center}
+.pion-seul-e {flex:none;width:32px;height:clamp(34px,5.4vh,50px)}
+/* À deux ou trois, la place libre agrandit les pions. */
+.peu-e .pion-seul-e {width:52px;height:clamp(48px,10vh,84px)}
+.echelles .joueur-e[aria-pressed=true] {outline:2px solid var(--ui-choisi);outline-offset:1px;background:var(--joueur);color:#142438}
+/* Avant la partie, le panneau ne pose qu'une question : ni dé, ni pions qui
+   ne servent pas encore. */
+.en-choix .de-e,.en-choix .guides-e {display:none}
+.en-choix .titre-e {justify-content:center;text-align:center;font-size:19px}
+.en-choix .titre-e span {display:none}
+.en-choix .joueurs-e {--h:clamp(92px,17vh,136px)}
+.en-choix .pion-seul-e {width:46px;height:clamp(48px,9vh,76px)}
+.nombre-e b {font-size:32px;line-height:1}
+.gens-e {flex:none;height:24px;color:var(--ui-texte-fort)}
+/* Le rang dans l'ordre des tours. */
+.joueur-e i {position:absolute;top:4px;right:4px;display:none;place-items:center;width:20px;height:20px;border-radius:50%;background:#142438;color:#fff;font:700 13px/1 var(--suite-font)}
+.joueur-e[aria-pressed=true] i {display:grid}
+.joueur-e small {font-size:13px;font-weight:500;color:var(--ui-texte-fort)}
+.actuel-e {background:var(--joueur);color:#142438;border-color:#142438;box-shadow:0 0 0 2px var(--ui-choisi)}
+.actuel-e small {color:#142438;font-weight:700}
+.arrive-e small::before {content:'✓ ';font-weight:800}
+
+/* Le dé porte la couleur de la personne qui joue : c'est la plus grande
+   surface colorée de l'écran, elle se voit de l'autre côté de la table. */
+.de-e {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:64px;padding:12px 8px;border:2px solid var(--ui-bouton-bord-fort);border-radius:16px;background:var(--ui-bouton);color:var(--ui-texte);font-size:18px;font-weight:700;line-height:1.2;cursor:pointer;
+  touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+.de-e svg {flex:none;width:clamp(56px,13vh,112px);height:clamp(56px,13vh,112px);overflow:visible;pointer-events:none}
+.de-e.pret-e {background:var(--joueur);color:#142438;border-color:#142438}
+.de-e[aria-disabled=true] {cursor:default}
+.de-e:not(.pret-e) {opacity:.5}
+@media (hover:hover) {
+  .de-e[aria-disabled=false]:hover {box-shadow:0 0 0 2px var(--ui-choisi)}
+}
+.guides-e {gap:10px;padding-top:16px;border-top:1px solid var(--ui-bord)}
+.boite-e .bt {flex:1;font-size:14px;min-height:62px;padding:7px 4px;flex-direction:column}
+
+/* ---- Les fenêtres ---- */
+.choix-e .panneau-pied {margin:0;padding:8px 14px}
+.choix-e [data-action=fermer] .ico {stroke-width:2.4}
+.grille-e {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+.grille-e:empty {display:none}
+.grille-e .bt {flex-direction:column;padding:8px;min-height:72px;min-width:0;overflow-wrap:anywhere}
+.destinations-e {grid-template-columns:repeat(2,minmax(0,1fr))}
+.destinations-e.trois-e {grid-template-columns:repeat(3,minmax(0,1fr))}
+.destinations-e .bt {min-height:118px}
+.destinations-e .ico {width:30px!important;height:30px!important;color:var(--ui-choisi)}
+.mini-e {display:grid;grid-template-columns:repeat(var(--c),1fr);gap:2px;width:62px;min-height:62px;align-content:center}
+.mini-e i {aspect-ratio:1;border-radius:2px;background:var(--ui-texte-fort)}
+.geste-e {display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;align-items:center;margin-top:12px}
+.geste-e>span {display:grid;place-items:center;aspect-ratio:1;border-radius:9px;background:var(--ui-bouton);border:1px solid var(--ui-bouton-bord)}
+.geste-e .ico {width:32px;height:32px}
+.geste-e p {margin:0}
+.geste-e strong {display:block;color:var(--ui-choisi)}
+
+/* ---- Les formats, aux seuils des autres jeux ---- */
+@media (max-width:760px) and (orientation:portrait), (max-aspect-ratio:9/10) {
+  .echelles {grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;padding:9px;gap:7px}
+  .atelier-e {gap:6px}
+  .barre-e {gap:5px}
+  .barre-e .bt {padding:5px 9px;font-size:13px}
+  .info-e {min-height:36px;font-size:13px;padding:0 2px}
+  .info-e span {font-size:13px}
+  .boite-e {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px 6px;padding:10px}
+  .titre-e {display:none}
+  .joueurs-e {grid-column:1/-1;grid-template-columns:repeat(var(--etroit,6),minmax(0,1fr));--h:clamp(70px,9vh,86px);min-height:0;gap:6px}
+  .joueur-e,.echelles button.joueur-e {font-size:12px;gap:2px;padding:3px 1px}
+  .joueur-e small {font-size:12px}
+  .joueurs-e .pion-seul-e {width:28px;height:clamp(30px,4.6vh,44px)}
+  .joueur-e i {top:2px;right:2px;width:17px;height:17px;font-size:11px}
+  .de-e {grid-column:span 3;flex-direction:row;gap:9px;padding:5px;font-size:16px}
+  .de-e svg {width:clamp(48px,7.5vh,76px);height:clamp(48px,7.5vh,76px)}
+  .guides-e {display:contents}
+  .boite-e .bt {min-height:48px;font-size:12px;gap:3px;padding:5px 1px}
+  /* La question occupe la hauteur du dé : le plateau garde sa taille, à
+     quelques pixels près, quand la partie commence. */
+  .en-choix .titre-e {display:flex;grid-column:1/-1;min-height:calc(clamp(48px,7.5vh,76px) + 14px)}
+  .en-choix .joueurs-e {--h:clamp(70px,9vh,86px)}
+  .en-choix .pion-seul-e {width:28px;height:clamp(30px,4.6vh,44px)}
+  .nombre-e b {font-size:26px}
+  .gens-e {height:18px}
+}
+@media (max-width:365px) and (orientation:portrait) {
+  .echelles {padding:6px}
+  .boite-e {padding:6px;border-radius:14px;gap:6px 4px}
+  .joueurs-e {gap:4px}
+  .joueur-e,.joueur-e small,.echelles button.joueur-e {font-size:11px;letter-spacing:-.01em}
+  .de-e {font-size:14px;gap:6px}
+  .echelles .boite-e .bt {font-size:11px;letter-spacing:-.01em}
+}
+@media (max-width:760px) and (max-height:600px) and (orientation:portrait) {
+  .info-e {position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%)}
+}
+@media (max-height:620px) and (orientation:landscape) {
+  .echelles {grid-template-columns:minmax(0,1fr) 264px;gap:7px;padding:6px}
+  .atelier-e {gap:5px}
+  .titre-e,.barre-e .bt span {display:none}
+  .boite-e {gap:8px;padding:8px}
+  .joueurs-e {--h:clamp(52px,15vh,80px);min-height:calc(var(--h)*2 + 7px);gap:7px}
+  .joueur-e,.echelles button.joueur-e {font-size:12px;gap:1px;padding:2px}
+  .joueur-e small {font-size:12px}
+  .pion-seul-e {width:24px;height:clamp(23px,7.5vh,42px)}
+  .peu-e .pion-seul-e {width:44px;height:clamp(46px,16vh,84px)}
+  .joueur-e i {top:2px;right:2px;width:17px;height:17px;font-size:11px}
+  .en-choix .titre-e {display:flex;font-size:17px;line-height:1.2}
+  .en-choix .joueurs-e {flex:1;max-height:270px;--h:clamp(72px,25vh,120px)}
+  .en-choix .pion-seul-e {width:40px;height:clamp(40px,14vh,70px)}
+  .nombre-e b {font-size:26px}
+  .gens-e {height:20px}
+  .de-e {flex:1;flex-direction:row;max-height:150px;padding:4px 6px;font-size:16px}
+  .de-e svg {width:clamp(48px,17vh,92px);height:clamp(48px,17vh,92px)}
+  .guides-e {padding:0;border:0;gap:7px}
+  .boite-e .bt {flex-direction:row;min-height:44px;font-size:13px;flex-shrink:0}
+  .barre-e {gap:5px}
+  .barre-e .bt {padding:4px}
+}
+@media (max-height:500px) and (orientation:landscape) {
+  .info-e {position:absolute;overflow:hidden;width:1px;height:1px;clip-path:inset(50%)}
+}
+@media (max-height:360px) and (orientation:landscape) {
+  .echelles {grid-template-columns:minmax(0,1fr) 232px;padding:5px}
+  .boite-e {gap:5px;padding:5px}
+  .joueurs-e {gap:5px}
+  .de-e {min-height:54px}
+}
+@media (max-width:600px) and (orientation:landscape) {
+  .echelles {grid-template-columns:minmax(0,1fr) 210px}
+  .de-e {font-size:14px}
+}
+@media (max-width:480px) {
+  .choix-e .panneau-corps {padding:12px}
+  .grille-e {gap:8px}
+}
+
+/* ---- Cinq jeux dans l'en-tête ----
+   Quand la largeur manque, le nom passe sous l'image : chaque jeu garde
+   l'une et l'autre, et sa place. */
+@media (max-width:480px), (min-width:565px) and (max-width:739px) and (max-height:500px), (min-width:740px) and (max-width:1250px) {
+  .jeux {gap:4px}
+  .jeux .jeu {flex-direction:column;justify-content:center;gap:1px;min-width:56px;min-height:44px;padding:1px 6px;font-size:11px;line-height:1.1}
+  .jeux .jeu canvas {width:25px;height:25px;border-radius:6px}
+}
+@media (max-width:480px) {
+  .jeux .jeu {flex:0 1 84px}
+}
+@media (min-width:565px) and (max-width:739px) and (max-height:500px) {
+  .jeux {left:39.5%;gap:1px}
+  .jeux .jeu {min-width:48px;padding:1px 2px}
+}
+/* Ici, cinq jeux et le nom de l'application ne tiennent pas ensemble. Le
+   logo reste, et ramène toujours au menu. */
+@media (min-width:565px) and (max-width:639px) and (max-height:500px) {
+  body:not(.au-menu) .suite-name span {display:none}
+  .jeux {left:33.3%}
+}
