@@ -1722,7 +1722,7 @@
 
       var reseau = document.createElement('button');
       reseau.type = 'button';
-      reseau.className = 'btn petit';
+      reseau.className = 'btn petit a-verrouiller';
       reseau.textContent = 'Réseau';
       reseau.title = 'Modifier le réseau';
       reseau.addEventListener('click', function () {

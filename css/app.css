@@ -1375,3 +1375,15 @@ dialog.panneau[open] { display: flex; flex-direction: column; }
   .menu-nom { min-height: 34px; font-size: 19px; }
   .menu-phrase { font-size: 16px; line-height: 1.2; }
 }
+
+/* ---- L'en-tête, dans le même ordre que dans les autres applications ----
+   Com'Pass, À propos, le son, le thème, le plein écran, puis les réglages.
+   Sur un écran étroit, le logo suffit : le nom laisse la place aux boutons. */
+.suite-nav { gap: 6px; }
+.suite-nav .lien-compass { margin-left: 0; }
+@media (max-width: 760px) { .suite-nav .suite-info span { display: none; } .suite-nav .suite-info { padding: 0; } }
+@media (max-width: 560px) { .entete .suite-nav .lien-compass span { display: none; } .entete .suite-nav .lien-compass { padding: 0; } }
+@media (max-width: 440px) { .entete .suite-name span { display: none; } .suite-nav { gap: 4px; } }
+@media (max-width: 345px) { .suite-nav { gap: 2px; } #btn-plein { display: none; } }
+#btn-verrouiller { min-height: 44px; }
+#btn-logo { min-width: 44px; }

@@ -601,6 +601,12 @@ concerne, et le panneau qui cache le reste — sans quoi, le jour où un second 
 arrivera, on proposerait de choisir la couleur des rames dans un jeu qui n'a pas
 de rames, et le panneau entier perdrait sa crédibilité.
 
+Le **haut-parleur**, en haut, coupe ou remet d'un geste tous les sons, la voix
+comprise, sans oublier les choix faits ici. **Verrouiller** permet de laisser
+quelqu'un jouer seul : le bouton des réglages devient un cadenas, et garder le
+doigt dessus déverrouille. Dans Briques, une main montre comment glisser une
+brique ; **Aide** permet de la revoir.
+
 ### Les annonces de station
 
 Au choix : un **carillon**, ou une **voix** qui dit « prochaine station, Clos
@@ -785,6 +791,7 @@ JavaScript simple, des commentaires en français qui expliquent **pourquoi**.
 | `index.html` | la page, les panneaux, les icônes en SVG |
 | `css/app.css` | la palette, les thèmes, la mise en page |
 | `js/memoire.js` | ce qui est gardé, et ce qu'on fait quand l'écriture échoue |
+| `reperes.css`, `js/reperes.js` | le haut-parleur, le cadenas et la main, identiques dans la suite |
 | `js/son.js` | la chaîne audio et son limiteur |
 | `js/voix.js` | les annonces parlées, et la garde qui écarte les voix réseau |
 | `js/reglages.js` | les réglages |

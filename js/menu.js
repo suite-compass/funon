@@ -72,7 +72,7 @@
   }
 
   /* Sans voix, « Écouter » s'en va : tout est écrit et dessiné. */
-  function majVoix() { $('menu').dataset.voix = Voix.disponible() ? 'oui' : 'non'; }
+  function majVoix() { $('menu').dataset.voix = Voix.disponible() && !Reglages.courant().coupe ? 'oui' : 'non'; }
 
   function ouvert() { return !$('menu').hidden; }
 
@@ -106,5 +106,5 @@
     document.addEventListener('visibilitychange', () => { if (document.hidden && ouvert()) taire(); });
   }
 
-  global.Menu = { brancher, montrer, fermer: () => basculer(false), ouvert, toile, trace };
+  global.Menu = { brancher, montrer, majVoix, fermer: () => basculer(false), ouvert, toile, trace };
 })(window);

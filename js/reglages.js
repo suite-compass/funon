@@ -53,6 +53,10 @@
   var reglages = {
     son: 'doux',
     annonces: 'voix',
+    /* Le haut-parleur de l'en-tête coupe tout, sons et voix, et garde de
+       côté les choix faits ici pour les rendre tels quels. */
+    coupe: false,
+    geste: 'oui',        /* la main, au début de Briques */
     voixLocale: '',
     debit: 'normal',
     mouvement: 'normal',
@@ -81,10 +85,33 @@
 
   var modeInitial = 'promenade';   /* le mode par défaut, et c'est un choix */
   var auChangement = null;
+  var haut = null, verrou = null;
 
   function mouvementReduitSysteme() {
     return !!(global.matchMedia &&
       global.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  function silence() {
+    return reglages.coupe || (reglages.son === 'eteint' && reglages.annonces === 'eteintes');
+  }
+
+  /* Le seul endroit qui règle le son et la voix. */
+  function appliquerSon() {
+    Son.regler(reglages.coupe ? 'eteint' : reglages.son);
+    Voix.regler(!reglages.coupe && reglages.annonces === 'voix');
+    if (reglages.coupe) Voix.taire();
+    if (haut) haut.maj();
+  }
+
+  function couper(oui) {
+    reglages.coupe = oui;
+    /* Rien n'était allumé : « Remettre le son » doit pourtant s'entendre. */
+    if (!oui && reglages.son === 'eteint' && reglages.annonces === 'eteintes') reglages.son = 'doux';
+    if (!oui) Son.reveiller();
+    appliquerSon();
+    enregistrer();
+    if (auChangement) auChangement(reglages);
   }
 
   function valide(v, liste, defaut) {
@@ -104,6 +131,8 @@
 
     reglages.son       = valide(garde.son, ['eteint', 'doux', 'moyen'], 'doux');
     reglages.annonces  = valide(garde.annonces, ['eteintes', 'voix'], 'voix');
+    reglages.coupe     = garde.coupe === true;
+    reglages.geste     = valide(garde.geste, ['oui', 'non'], 'oui');
     reglages.voixLocale = typeof garde.voixLocale === 'string' ? garde.voixLocale : '';
     reglages.debit = valide(garde.debit, ['normal', 'pose'], 'normal');
     Voix.configurer(reglages.voixLocale, reglages.debit);
@@ -118,8 +147,7 @@
 
     modeInitial = valide(Memoire.lire('mode', ''), MODES, 'promenade');
 
-    Son.regler(reglages.son);
-    Voix.regler(reglages.annonces === 'voix');
+    appliquerSon();
     appliquerTheme(reglages.theme);
     return reglages;
   }
@@ -128,6 +156,8 @@
     Memoire.ecrireObjet('reglages', {
       son: reglages.son,
       annonces: reglages.annonces,
+      coupe: reglages.coupe,
+      geste: reglages.geste,
       voixLocale: reglages.voixLocale,
       debit: reglages.debit,
       mouvement: reglages.mouvement,
@@ -200,7 +230,8 @@
 
   function remplir() {
     cocher('mode', modeInitial);
-    cocher('son', reglages.son);
+    cocher('son', reglages.coupe ? 'eteint' : reglages.son);
+    cocher('geste', reglages.geste);
     cocher('annonces', reglages.annonces);
     cocher('mouvement', reglages.mouvement);
     $('voyageurs').checked = reglages.voyageurs;
@@ -230,7 +261,8 @@
     for (var i = 0; i < cases.length; i++) {
       cases[i].disabled = !possible && cases[i].value === 'voix';
     }
-    cocher('annonces', possible ? reglages.annonces : 'eteintes');
+    cocher('annonces', possible && !reglages.coupe ? reglages.annonces : 'eteintes');
+    $('btn-essai-voix').disabled = reglages.coupe;
   }
 
   function surChangement(e) {
@@ -253,19 +285,25 @@
     if (cible.name === 'mode') {
       definirMode(cible.value);
     } else if (cible.name === 'son') {
+      /* Tout était coupé depuis l'en-tête, et on rallume le son d'ici. */
+      if (reglages.coupe && cible.value !== 'eteint') reglages.coupe = false;
       reglages.son = cible.value;
       /* Le geste qui coche « doux » est lui-même le geste qui autorise
          le son : c'est le bon moment pour réveiller le contexte audio. */
       Son.reveiller();
-      Son.regler(reglages.son);
+      appliquerSon();
+      remplirVoix();
       enregistrer();
     } else if (cible.name === 'annonces') {
+      /* On rallume la voix seule : le son reste éteint, comme affiché. */
+      if (reglages.coupe) { reglages.coupe = false; reglages.son = 'eteint'; }
       reglages.annonces = cible.value;
       /* Le geste qui coche « voix » est un vrai geste de la personne :
          c'est le seul moment où iOS accepte qu'on amorce la synthèse. Les
          annonces, elles, partiront toutes seules en cours de trajet. */
       if (reglages.annonces === 'voix') Voix.amorcer();
-      Voix.regler(reglages.annonces === 'voix');
+      appliquerSon();
+      remplirVoix();
       if (!Voix.enMarche()) Voix.taire();
       enregistrer();
     } else if (cible.name === 'mouvement') {
@@ -273,6 +311,9 @@
       enregistrer();
     } else if (cible.name === 'rame') {
       reglages.rame = cible.value;
+      enregistrer();
+    } else if (cible.name === 'geste') {
+      reglages.geste = cible.value;
       enregistrer();
     } else if (cible.name === 'ouverture') {
       reglages.ouverture = cible.value;
@@ -289,7 +330,7 @@
 
   /* Les groupes propres à un jeu. La liste est tenue ici et non dans le
      jeu : c'est le panneau qui sait ce qu'il contient. */
-  var GROUPES_JEU = { briques: 'groupe-briques', station: 'groupe-station', rame: 'groupe-rame' };
+  var GROUPES_JEU = { briques: 'groupe-briques', geste: 'groupe-geste', station: 'groupe-station', rame: 'groupe-rame' };
 
   function groupesDuJeu(cles) {
     for (var k in GROUPES_JEU) {
@@ -306,6 +347,8 @@
 
   function brancher(quand) {
     auChangement = quand || null;
+    haut = Reperes.son({ coupe: silence, changer: couper });
+    verrou = Reperes.verrou({ bouton: $('btn-reglages'), cle: 'funon.verrou' });
 
     var panneau = $('panneau-reglages');
     panneau.addEventListener('change', surChangement);
@@ -337,6 +380,7 @@
 
   global.Reglages = {
     charger: charger,
+    silence: silence,
     courant: courant,
     mouvementReduit: mouvementReduit,
     mode: mode,

@@ -287,6 +287,7 @@
   // Le terrain de travail reste en mémoire pendant les changements de jeu.
   // Seul le bouton « Dans Briques » copie ses cases dans la collection.
   let session=null;
+  let gesteVu=false; /* jusqu'à ce qu'on recharge la page */
   function creer(hote){
     const sauve=Memoire.lireObjet('briques-v1');
     const donnees=sauve&&Array.isArray(sauve.terrains)&&sauve.terrains.length<=12&&sauve.terrains.every(valide)?
@@ -865,8 +866,33 @@
         for(const ligne of ['Glisse une brique de la palette sur le terrain. Tu peux aussi toucher une couleur puis une case pour poser ou recolorer une brique.','Fais glisser une brique sur une case libre. Tu peux aussi choisir Déplacer, toucher la brique puis la case libre.','Glisse une brique sur Retirer, ou choisis Retirer puis touche la brique. La flèche vers la gauche annule le dernier geste.','Nouveau ouvre un terrain vide. Avec Taille, change la taille de toutes les briques, même sans modèle. Dans Modèles, la taille proposée dépend du niveau et de l’écran. Tu peux la changer avant de choisir un dessin.','Avec Enregistrer, choisis Dans Briques pour continuer plus tard sur ce navigateur, ou Sur l’appareil pour obtenir une image ou imprimer. Pense à enregistrer avant de fermer la page.','Au clavier, utilise les flèches, Espace pour poser et Suppr pour retirer.']){
           const p=document.createElement('p');p.textContent=ligne;corps.append(p);
         }
+        const b=document.createElement('button');
+        b.type='button';b.className='btn';b.textContent='Montrer le geste';
+        b.onclick=()=>{dialogue.close();montrerGeste();};
+        corps.append(b);
       }
     };
+    /* La main glisse une brique vers une case libre : une fois, tant que rien
+       n'a changé, puis à la demande dans « Aide ». Un repère invisible, posé
+       sur cette case, lui sert de but : le terrain n'est qu'une image. */
+    const but=document.createElement('span');
+    but.style.cssText='position:fixed;pointer-events:none;visibility:hidden';
+    zone.append(but);
+    function montrerGeste(){
+      if(!zone.isConnected||!repere||!zone.offsetWidth)return;
+      const {ox,oy,t,w,h}=repere,r=toile.getBoundingClientRect(),b=couleurs.querySelectorAll('button');
+      let choix=-1,mieux=1e9;
+      d.cases.forEach((v,i)=>{
+        const e=Math.hypot(i%w-w*.62,Math.floor(i/w)-h*.3);
+        if(!v&&e<mieux){mieux=e;choix=i;}
+      });
+      if(choix<0)return;
+      const kx=r.width/toile.width,ky=r.height/toile.height;
+      but.style.left=r.left+(ox+choix%w*t)*kx+'px';but.style.top=r.top+(oy+Math.floor(choix/w)*t)*ky+'px';
+      but.style.width=t*kx+'px';but.style.height=t*ky+'px';
+      gesteVu=true;
+      Reperes.geste({de:[b[0],b[2]],vers:but,immobile:Reglages.mouvementReduit(),attente:500});
+    }
     zone.onclick=e=>{
       const b=e.target.closest('[data-action]');if(!b)return;
       terminerGeste();
@@ -876,7 +902,8 @@
       if(['nouveau','taille','galerie','modele','aide','exporter'].includes(id))dialogue.showModal();
     };
     maj();
-    return {statique:true,mesurer,arreter:terminerGeste,detruire(){session={d,initial,hist,indice};global.removeEventListener('beforeunload',prevenirFermeture);terminerGeste(false);oublierImage();theme.disconnect();paysage.onchange=null;if(observation)observation.disconnect();}};
+    if(!gesteVu&&Reglages.courant().geste==='oui'&&!modifie())setTimeout(montrerGeste,400);
+    return {statique:true,mesurer,arreter:terminerGeste,detruire(){Reperes.arreterGeste();session={d,initial,hist,indice};global.removeEventListener('beforeunload',prevenirFermeture);terminerGeste(false);oublierImage();theme.disconnect();paysage.onchange=null;if(observation)observation.disconnect();}};
   }
-  global.Jeux.briques={nom:'Briques',reglages:['briques'],description:'Construire avec des briques de couleur.',vignette,image,creer};
+  global.Jeux.briques={nom:'Briques',reglages:['briques','geste'],description:'Construire avec des briques de couleur.',vignette,image,creer};
 })(window);

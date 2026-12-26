@@ -424,6 +424,7 @@
     var modeVu = Reglages.mode();
     Reglages.brancher(function () {
       majBoutonTheme();
+      Menu.majVoix();
       /* Le mode choisi dans le panneau est celui qu'on retrouve en
          ouvrant l'application — mais il serait absurde de le choisir
          ici et de ne pas le voir tout de suite.
