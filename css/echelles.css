@@ -208,9 +208,29 @@
   .jeux {left:39.5%;gap:1px}
   .jeux .jeu {min-width:48px;padding:1px 2px}
 }
-/* Ici, cinq jeux et le nom de l'application ne tiennent pas ensemble. Le
-   logo reste, et ramène toujours au menu. */
+/* Ici, cinq jeux et le nom de l'application ne tiennent pas sur une ligne :
+   le nom passe sous le logo. */
 @media (min-width:565px) and (max-width:639px) and (max-height:500px) {
-  body:not(.au-menu) .suite-name span {display:none}
+  body:not(.au-menu) #btn-logo {flex-direction:column;justify-content:center;gap:2px;font-size:15px;line-height:1}
+  body:not(.au-menu) #btn-logo .app-logo {width:24px;height:24px}
   .jeux {left:33.3%}
 }
+/* Avec le bouton plein écran, il faut encore gagner la place d'un bouton. */
+@media (min-width:565px) and (max-width:739px) and (max-height:500px) {
+  body:not(.au-menu) .entete:has(#btn-plein:not([hidden])) #btn-logo {flex-direction:column;justify-content:center;gap:2px;font-size:15px;line-height:1}
+  body:not(.au-menu) .entete:has(#btn-plein:not([hidden])) #btn-logo .app-logo {width:24px;height:24px}
+  body:not(.au-menu) .entete:has(#btn-plein:not([hidden])) .suite-nav {gap:2px}
+  .entete:has(#btn-plein:not([hidden])) ~ .jeux {left:calc(50% - 111px)}
+}
+@media (min-width:565px) and (max-width:639px) and (max-height:500px) {
+  .entete:has(#btn-plein:not([hidden])) ~ .jeux {left:calc(50% - 114px);gap:0}
+  .entete:has(#btn-plein:not([hidden])) ~ .jeux .jeu {min-width:44px;padding:1px 0}
+  body:not(.au-menu) .entete:has(#btn-plein:not([hidden])) #btn-logo {font-size:13px}
+}
+/* Les jeux se placent au milieu de l'espace libre, entre le nom et Com'Pass.
+   Les deux bords ont une largeur fixe : seul l'écart au centre change, quand
+   les boutons de droite gagnent leur texte. */
+@media (min-width:740px) {.jeux {left:calc(50% - 90px)}}
+@media (min-width:800px) {.jeux {left:calc(50% - 119px)}}
+@media (min-width:861px) {.jeux {left:calc(50% - 137px)}}
+@media (min-width:1091px) {.jeux {left:calc(50% - 164px)}}
