@@ -1287,6 +1287,7 @@ dialog.panneau[open] { display: flex; flex-direction: column; }
 
 /* ---- Le menu : une carte par jeu, comme dans Meet'On et Read'On ---- */
 #btn-logo { display: flex; align-items: center; gap: inherit; min-height: 44px; margin: 0 -6px; padding: 0 6px; border: 1px solid transparent; border-radius: 12px; background: none; color: inherit; font: inherit; letter-spacing: inherit; }
+#btn-logo:enabled, .menu-carte button:enabled { cursor: pointer; }
 #btn-logo:disabled { cursor: default; }
 @media (hover: hover) { #btn-logo:not(:disabled):hover { border-color: var(--ui-choisi); } }
 .au-menu .jeux { display: none; }
