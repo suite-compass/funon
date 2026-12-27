@@ -2466,16 +2466,21 @@
       }
       c.globalAlpha=alpha;
     }
-    function jonctions(c){
+    function jonctions(c,dMin,dMax){
       var a=arrets[arrets.length-1];
       if(!a)return;
       // Une paire d'éclisses tous les 18 mètres, au rythme du roulement.
       var d=Math.ceil((x+PRES-3)/18)*18+3-x;
-      if(d<15 && f/d>18){
-        for(var s=-1;s<=1;s+=2){
-          var X=s*VOIE;
-          quadFlanc(c,X-s*.05,.06,.147,d,d+.59,'#686d72');
-          face(c,[[X-.047,.17,d],[X+.047,.17,d],[X+.047,.17,d+.048],[X-.047,.17,d+.048]],'#33373a');
+      if(d>=dMin && d<dMax && d<15 && f/d>18){
+        for(var j=0;j<2;j++){
+          var axe=-j*ENTREVOIE;
+          for(var s=-1;s<=1;s+=2){
+            var X=axe+s*VOIE;
+            if(horsCouloir(px(X,d),d))continue;
+            var flanc=X<0?-1:1;
+            quadFlanc(c,X-flanc*.05,.06,.147,d,d+.59,'#686d72');
+            face(c,[[X-.047,.17,d],[X+.047,.17,d],[X+.047,.17,d+.048],[X-.047,.17,d+.048]],'#33373a');
+          }
         }
       }
       if(departAiguille!==null)aiguillage(c,departAiguille);
@@ -2484,18 +2489,16 @@
 
     function dessinerVoie(c, dMin, dMax) {
       ballast(c, dMin, dMax);
-      /* La nôtre, puis celle d'en face. Celle d'en face est plus sombre,
-         et ce n'est pas un effet de style : le faisceau des phares est
-         dirigé vers notre voie. Sans cet écart, les quatre rails se
-         liraient comme une seule voie démesurément large. */
+      // Même équipement et même éclairage sous la voûte de la station.
+      // Dans le tunnel, le faisceau reste dirigé vers notre voie.
       uneVoie(c, 0, 1, dMin, dMax);
-      uneVoie(c, -ENTREVOIE, 0.74, dMin, dMax);
+      uneVoie(c, -ENTREVOIE, .74+.26*partStation(), dMin, dMax);
       var aig=departAiguille!==null&&x<departAiguille+33?departAiguille:finAiguille;
       if(aig!==null&&aig-x<portee&&aig+32>x){
         caniveau(c,dMin,aig-x+2);
         caniveau(c,aig-x+30,dMax);
       }else caniveau(c, dMin, dMax);
-      jonctions(c);
+      jonctions(c,dMin,dMax);
     }
 
     function uneVoie(c, axe, eclat, dMin, dMax) {
@@ -2504,12 +2507,12 @@
          Celles d'en face s'arrêtent à soixante mètres. Au-delà elles font
          moins d'un pixel de haut : les dessiner doublerait le coût de la
          voie sans rien ajouter à l'image. */
-      var loin = (eclat < 1) ? Math.min(portee, 60) : portee;
+      var loin = (axe !== 0) ? Math.min(portee, 60) : portee;
       /* Combien de traverses passent par seconde, et donc combien de
          relief on a le droit de leur donner. Calculé une fois par voie
          et non par traverse : c'est la même vitesse pour toutes. */
       var relief = 1 - Math.min(1, Math.max(0, (v / ECART_TRAVERSE - 2) / 2));
-      var attachesVisibles=relief>.05 && !Reglages.mouvementReduit() && axe===0;
+      var attachesVisibles=relief>.05 && !Reglages.mouvementReduit();
       var z0 = Math.ceil((x + PRES) / ECART_TRAVERSE) * ECART_TRAVERSE;
       var zF = z0 + Math.floor(loin / ECART_TRAVERSE) * ECART_TRAVERSE;
       for (var z = zF; z >= z0; z -= ECART_TRAVERSE) {
@@ -2559,13 +2562,14 @@
           var hauteur=Math.max(1,e*.40/d);
           for (var cote=-1;cote<=1;cote+=2) {
             var patin=px(axe+cote*VOIE,d+.25);
+            if(patin<-.19*e || patin>L+.19*e)continue;
             c.fillStyle=gris(36,39,47,lt);
             c.fillRect(patin-e*.185,base-hauteur*.5,e*.37,hauteur);
             c.fillStyle=gris(105,98,87,lt*relief);
             c.fillRect(patin-e*.14,base-hauteur*.5,e*.28,hauteur*.62);
-              c.fillStyle=gris(169,158,143,lt*relief);
-              c.fillRect(patin+e*.085,base-hauteur*.72,e*.045,hauteur*.47);
-              c.fillRect(patin-e*.132,base-hauteur*.72,e*.045,hauteur*.47);
+            c.fillStyle=gris(169,158,143,lt*relief);
+            c.fillRect(patin+e*.085,base-hauteur*.72,e*.045,hauteur*.47);
+            c.fillRect(patin-e*.132,base-hauteur*.72,e*.045,hauteur*.47);
           }
         }
         if (relief > 0.02 && d < 30) {
@@ -5625,6 +5629,8 @@
           case 'afficheur':
             g.translate(0,-29);
             rectangle('#394552',-80,-290,8,45);rectangle('#394552',74,-290,8,45);
+            rectangle('#819099',-86,-292,20,5);rectangle('#819099',68,-292,20,5);
+            rectangle('#89969b',-119,-258,238,66);
             rectangle('#122333',-117,-255,234,61);
             rectangle(a.style.teinte,-108,-246,34,34);
             rectangle('#ecf3f5',-64,-242,139,8);
@@ -5662,14 +5668,16 @@
       var decalage=a?position-a.pos:0;
       var debut=a?Math.max(0,decalage-MARGE_NEZ):LONG_RAME;
       var fin=a?Math.min(LONG_RAME,decalage+DEPART_QUAI):0;
-      function echelle(d){return 4.5/(4.5+d);}
-      function sectionArriere(d){
-        var k=echelle(d);
-        // Même ouverture cintrée que celle aperçue depuis la cabine.
+      var sortie=debut>0, bord=sortie?debut:fin;
+      // Le portail occupe la même section que les anneaux. Sa partie basse
+      // reste ouverte sur la voie, sans encadrement devant la rame.
+      function sectionArriere(d,fermer){
+        var k=4.5/Math.max(.7,d);
         g.save();g.translate(269,91);g.scale(k,k);
-        g.moveTo(-362,184);g.lineTo(-362,-51);
-        g.bezierCurveTo(-348,-234,174,-238,192,-48);
-        g.lineTo(192,134);g.lineTo(-84,151);g.closePath();
+        g.moveTo(-575,-160);g.lineTo(-214,-160);
+        g.quadraticCurveTo(47,-160,47,-73);
+        g.lineTo(47,136);
+        if(fermer){g.lineTo(-575,136);g.closePath();}
         g.restore();
       }
       // Le mur du tunnel longe la rame. À profondeur égale, il est
@@ -5677,18 +5685,20 @@
       if(debut>0 || fin<LONG_RAME){
         pan('#293644',250,96,460,-210);
         pan('#414c56',460,-210,460,740);
-        pan('#15212d',-76,245,460,740);
-        // La banquette technique et l'ombre de la caisse délimitent
-        // l'espace étroit entre la rame et le pied de la paroi.
-        pan('#0b1520',-76,245,156,245);
-        pan('#28343f',460,323,460,740);
-        pan('#53616a',460,320,214,320);
-        pan('#394754',460,327,251,327);
-        pan('#1e2935',214,320,214,434);
-        pan('#839091',214,320,226,320);
+        // Même hauteur et même bord que le quai. La bande jaune
+        // s'arrête au portail et laisse place à la piste de service.
+        pan('#2b3741',461,308,461,651);
+        pan('#1a2631',461,502,461,651);
+        pan('#445461',461,497,461,503);
+        pan('#0b1520',-190,267,330,267);
+        pan('#182533',-171,267,-55,267);
+        pan('#33424e',-55,267,330,267);
+        pan('#65727c',-55,267,-48,267);
+        pan('#202b36',243,267,330,267);
+        pan('#596671',244,267,256,267);
         for(var d=position%ECART_VOUSSOIR;d<LONG_RAME;d+=ECART_VOUSSOIR){
           var k=4.5/Math.max(.7,d),u=269+47*k;
-          g.beginPath();g.moveTo(u,91+56*k);g.lineTo(u,91-73*k);
+          g.beginPath();g.moveTo(u,91+136*k);g.lineTo(u,91-73*k);
           g.quadraticCurveTo(u,91-160*k,269-214*k,91-160*k);
           g.strokeStyle='#202e3a';g.lineWidth=7*k;g.stroke();
           g.strokeStyle='#657480';g.lineWidth=1.6*k;g.stroke();
@@ -5712,35 +5722,64 @@
         }
       }
       if(a){
-        // La bouche du tunnel découpe le quai depuis le point de fuite.
-        g.save();g.beginPath();sectionArriere(debut);sectionArriere(fin);g.clip('evenodd');
+        // Dans le tunnel, le quai se voit par l'ouverture proche. À l'arrivée
+        // c'est l'inverse : la paroi du fond entoure le tunnel derrière le quai.
+        var e=398/Math.max(.7,bord), bas=91+1.54*e;
+        var teinte=a.style.halle===halles[2]?'#e1eff0':
+                   a.style.halle===halles[1]?'#f8dfbf':'#ece3cf';
+        g.save();
+        if(sortie)g.globalAlpha*=borne((LONG_RAME-debut)/32,0,1);
+        g.beginPath();
+        if(sortie)sectionArriere(debut,true);
+        else g.rect(0,0,440,208);
+        sectionArriere(fin,true);g.clip('evenodd');
         rect('#566374',0,0,440,208);
         pan('#d4d7cf',246,90,480,-25);
-        pan('#ece3cf',463,-41,463,221);
+        pan(teinte,463,-41,463,221);
         pan(a.style.teinte,463,35,463,55);
         pan('#9a9d9a',-70,246,519,246);
         pan('#243543',-9,189,469,220);
         pan('#b8b8ae',-55,267,518,201);
-        pan('#ffd174',-30,262,26,262);
         pan('#fff4cd',360,-56,383,-56);
-        pan('#d0d4cc',-83,240,-53,240);
-        pan('#323f49',-124,249,-83,249);
-        pan('rgba(42,49,60,.19)',12,267,59,267);
         pan('#768084',463,211,463,221);
-        for(var d=decalage+DEPART_QUAI;d>=debut;d-=3.5){
-          var y=91+106*echelle(d);
+        // Dalles, bordure de sécurité, nez métallique et gaine sous le quai.
+        for(var d=decalage+DEPART_QUAI;d>=Math.max(5.7,debut);d-=3.5){
+          if(d>40)continue;
+          var y=91+1.54*398/d;
           rect('rgba(30,46,54,.22)',269-(y-91)*1.46,y,310,1);
         }
-        quaiMiroir(g,a,position,voyageurs);
-        g.restore();
-        var bord=debut>0?debut:fin;
-        if(bord>0 && bord<LONG_RAME){
-          var e=echelle(bord);
-          g.beginPath();sectionArriere(bord);
-          g.strokeStyle='#263340';g.lineWidth=15*e;g.stroke();
-          g.strokeStyle='#71818c';g.lineWidth=6*e;g.stroke();
-          g.strokeStyle='#9ca4a7';g.lineWidth=1.8*e;g.stroke();
+        pan('#172534',-171,267,-52,267);
+        pan('#46586a',-135,267,-121,267);
+        pan('#819099',-124,267,-121,267);
+        pan('#63707a',-82,267,-55,267);
+        pan('#ffe29a',-55,267,-49,267);
+        pan('#eab849',-49,267,9,267);
+        pan('#786742',9,267,13,267);
+        pan('rgba(42,49,60,.13)',13,267,59,267);
+        if(!sortie){
+          rect('#535f69',269-6.5*e,91-2.5*e,8.8*e,4.04*e);
+          rect(a.style.teinte,269+.53*e,91-.62*e,1.77*e,.24*e);
         }
+        if(sortie){
+          quaiMiroir(g,a,position,voyageurs);
+          // Sous le linteau, la lumière du quai décroît vers la galerie.
+          if(bas<260){
+            var ombreSol=g.createLinearGradient(0,91+.72*e,0,bas);
+            ombreSol.addColorStop(0,'rgba(9,18,30,0)');
+            ombreSol.addColorStop(1,'rgba(9,18,30,.63)');
+            rect(ombreSol,0,91,440,bas-91);
+          }
+        }
+        if(bord>1 && bord<LONG_RAME){
+          // Uniquement les piédroits et le cintre, jamais le bas du passage.
+          g.beginPath();sectionArriere(bord,false);
+          g.strokeStyle='#202e3a';g.lineWidth=.21*e;g.stroke();
+          g.strokeStyle='#697983';g.lineWidth=.075*e;g.stroke();
+        }
+        g.restore();
+        // À l'arrivée les personnes sont en avant du portail, au départ
+        // c'est le mur du tunnel qui doit les masquer progressivement.
+        if(!sortie)quaiMiroir(g,a,position,voyageurs);
       }
       // Caisse argentée, baies et doubles vantaux en perspective.
       pan('#b5bec2',-32,-64,-32,211);
@@ -5780,9 +5819,16 @@
         baie(portes==='avertissement'?'#ffb438':'#e6f4e3',-217,-198,-.649,-.616);
         g.restore();
       }
-      var obscurite=1-Math.max(0,Math.min(1,(fin-debut)/8,1-debut/15));
-      if(obscurite>0){
-        g.fillStyle='rgba(5,12,22,'+(.45*obscurite)+')';
+      // La limite d'ombre avance le long de la caisse avec le portail.
+      if(debut>0 || fin<LONG_RAME){
+        var ombre='rgba(5,12,22,.45)',clair='rgba(5,12,22,0)';
+        if(a){
+          var limite=269-1090/Math.max(1,bord);
+          var transition=g.createLinearGradient(limite-30,0,limite+30,0);
+          transition.addColorStop(0,debut?ombre:clair);
+          transition.addColorStop(1,debut?clair:ombre);
+          g.fillStyle=transition;
+        }else g.fillStyle=ombre;
         g.beginPath();g.moveTo(-32,-64);g.lineTo(269,91);g.lineTo(-32,211);g.fill();
       }
       var l=g.createLinearGradient(0,0,80,208);
