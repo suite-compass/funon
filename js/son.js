@@ -164,7 +164,7 @@
      s'éteint. Son volume est visé, jamais posé — setTargetAtTime lisse
      les variations, sinon le gain suit les secousses de la manette et
      grésille. */
-  function nappe(type, coupure, q, gainMax) {
+  function nappe(type, coupure, q, gainMax, panoramique) {
     if (!reveiller()) {
       return { viser: function () {}, couper: function () {}, arreter: function () {} };
     }
@@ -182,18 +182,28 @@
 
     src.connect(bq);
     bq.connect(gain);
-    gain.connect(filtre);
+    // Le croisement se fait sur la voie de gauche, même quand
+    // le train est en courbe. Conserver la sortie mono si nécessaire.
+    if (panoramique && ctx.createStereoPanner) {
+      var stereo = ctx.createStereoPanner();
+      stereo.pan.value = panoramique;
+      gain.connect(stereo); stereo.connect(filtre);
+    } else gain.connect(filtre);
     try { src.start(); } catch (e) {}
 
-    var vivante = true;
+    var vivante = true, dernierGain = -1, derniereFrequence = -1;
     return {
       viser: function (v) {
         if (!vivante || !ctx) return;
         var cible = actif() ? Math.max(0.0001, Math.min(1, v)) * gainMax : 0.0001;
+        if (cible === dernierGain) return;
+        dernierGain = cible;
         try { gain.gain.setTargetAtTime(cible, ctx.currentTime, 0.09); } catch (e) {}
       },
       couper: function (f) {
         if (!vivante || !ctx) return;
+        if (f === derniereFrequence) return;
+        derniereFrequence = f;
         try { bq.frequency.setTargetAtTime(Math.max(60, f), ctx.currentTime, 0.12); } catch (e) {}
       },
       arreter: function () {
@@ -267,6 +277,29 @@
      Le crissement ne se déclenche qu'au freinage ET à basse vitesse :
      c'est là qu'il existe en vrai, et c'est aussi la seule façon de ne
      pas en faire un sifflement permanent. */
+  // Résonance brève de la roue et de l'acier. Un seul échantillon de
+  // 110 ms pour les deux essieux, synthétisé au premier passage sur un joint.
+  var impactRail;
+  function passageEssieu(volume, second) {
+    if (!impactRail) {
+      var hz=ctx.sampleRate;
+      impactRail=ctx.createBuffer(1,Math.ceil(hz*.11),hz);
+      var data=impactRail.getChannelData(0),grain=tampon().getChannelData(0);
+      for (var i=0;i<data.length;i++) {
+        var t=i/hz, phase=2*Math.PI*t;
+        var acier=.24*Math.sin(phase*463)+.15*Math.sin(phase*716)+.34*grain[i];
+        data[i]=Math.min(1,t/ATTAQUE)*Math.min(1,(.11-t)*100)*
+          (.72*Math.sin(phase*112)*Math.exp(-34*t)+acier*Math.exp(-62*t));
+      }
+    }
+    var source=ctx.createBufferSource(), gain=ctx.createGain();
+    source.buffer=impactRail;
+    source.playbackRate.value=second ? .95:1;
+    gain.gain.value=volume*(second ? .79:1);
+    source.connect(gain); gain.connect(filtre);
+    source.start();
+  }
+
   function conduite() {
     var roule = nappe('lowpass', 300, 0.8, 0.30);
     var moteur = bourdon(0.17);
@@ -302,18 +335,30 @@
         var fluctuation=ctx ? .85+.15*Math.sin(ctx.currentTime*1.6) : 1;
         roule.viser((roulement*(1-.55*ouverture)+.22*souffle+vent+.13*air+.082*quai*fluctuation)*mix);
         roule.couper(180+r*820+450*ouverture+145*joint*r+1400*souffle+310*air+410*quai);
-        if(aiguille!=null && precedent!=null && v>1 && position-precedent<3 && ctx && actif()){
-          var seuil=aiguille+16;
-          if((precedent<seuil && position>=seuil)||(precedent<seuil+2.35 && position>=seuil+2.35)){
-            placeLibre();note('triangle',181,61,.104,.062*r*mix);
+        if(precedent!=null && v>1 && position>precedent && position-precedent<3 && ctx && actif()){
+          // Même pas de 18 m que les éclisses visibles dans jonctions().
+          // Tester le franchissement plutôt qu'une fenêtre de temps par image.
+          var avant=precedent%18, second=avant<5.3 && z>=5.3;
+          if ((avant<3 && z>=3) || second) {
+            var volume=.048*r*mix*(1-.35*ouverture);
+            passageEssieu(volume,second);
+          }
+          if(aiguille!=null){
+            var seuil=aiguille+16;
+            if((precedent<seuil && position>=seuil)||(precedent<seuil+2.35 && position>=seuil+2.35)){
+              placeLibre();note('triangle',181,61,.104,.062*r*mix);
+            }
           }
         }
         precedent=position;
         // En roue libre le roulement domine. Le moteur s'éclaircit
         // avec l'effort, sans changer de hauteur d'un cran à l'autre.
-        var charge = .46 + .54*effort;
+        // En roue libre le roulement domine. Le frein électrique reprend
+        // progressivement de la charge, puis cède la place au frein mécanique.
+        var recuperation = frein*Math.min(1,Math.max(0,(v-1.6)/4));
+        var charge = .29 + .71*effort + .27*recuperation;
         moteur.viser(v > .2 ? (.25+r*.75)*charge*(1-.46*ouverture)*mix : 0,
-                     34 + v*4.4, effort);
+                     34 + v*4.4, effort+.38*recuperation);
         var lent = Math.max(0, 1-v/7) * Math.min(1, v/1.5);
         // Le même filtre prend un grain plus grave en courbe serrée,
         // uniquement en roulant et hors des annonces.
@@ -549,12 +594,16 @@
      Ce n'est pas une voix : elle ne compte pas dans la polyphonie, et
      elle vit aussi longtemps que la partie. */
   function croisement() {
-    var n = nappe('bandpass', 620, 0.75, 0.30);
+    var n = nappe('bandpass', 620, 0.75, 0.30, -.32);
     return {
       /* niveau : 0 à 1. brillance : 0 à 1, l'aigu du frôlement. */
-      viser: function (niveau, brillance, passage) {
-        n.viser(niveau);
-        n.couper(420 + (2250 - 1000*passage) * Math.max(0, Math.min(1, brillance)));
+      viser: function (niveau, brillance, passage, voitures) {
+        // Le souffle se creuse légèrement au droit des intercirculations.
+        var rang=passage*(voitures || 1);
+        var creux=passage>0 && passage<1 ?
+          Math.max(0,1-Math.abs(rang-Math.round(rang))*4.5) : 0;
+        n.viser(niveau*(1-.24*creux));
+        n.couper(420 + (2250 - 1000*passage - 265*creux) * Math.max(0, Math.min(1, brillance)));
       },
       arreter: function () { n.arreter(); }
     };

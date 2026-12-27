@@ -1237,7 +1237,7 @@
           var p = proximiteCroise();
           var vr = croise ? (v + croise.v) : 0;
           bruitCroise.viser(fond * p * Math.min(1, vr / 9), p * Math.min(1, vr / 26),
-                            croise ? borne((x-croise.z)/LONG_RAME, 0, 1) : 0);
+                            croise ? borne((x-croise.z)/LONG_RAME, 0, 1) : 0, VOITURES);
         }
       }
 
@@ -2649,7 +2649,20 @@
       var d1 = Math.max(PRES, dMin), d2 = Math.min(portee, dMax);
       if (d2 <= d1) return;
       ruban(c, XC - 0.34, Ht, Xb, Ht, d1, d2, gris(72, 76, 84, l0), 5);
-      ruban(c, Xb, 0, Xb, Ht, d1, d2, gris(44, 47, 53, l0), 5);
+      ruban(c, Xb, 0, Xb, Ht, d1, d2, gris(32, 36, 44, l0), 5);
+      ruban(c, Xb-.045, Ht, Xb, Ht, d1, d2, gris(115,122,128,l0), 5);
+      // Joints des couvercles, discrets à l'approche et lissés à vitesse élevée.
+      if(v<10 && !Reglages.mouvementReduit()){
+        var proche=Math.max(d1,(OEIL-Ht)*f/(H-cy+1));
+        var n=Math.ceil((x+proche)/ECART_TRAVERSE);
+        c.beginPath();
+        for(var d=n*ECART_TRAVERSE-x;d<Math.min(19,d2);d+=ECART_TRAVERSE){
+          if(horsCouloir(px(XC,d),d))continue;
+          var y=py(Ht,d);
+          c.moveTo(px(XC-.32,d),y);c.lineTo(px(Xb-.04,d),y);
+        }
+        c.strokeStyle='rgba(9,15,23,'+(.56*(1-v/10))+')';c.lineWidth=1;c.stroke();
+      }
     }
 
     // La patine est attachée aux voussoirs et reste derrière les gaines.
@@ -2725,10 +2738,17 @@
         section(d, ptsA);
         // Deux arcs renforcés à l'endroit où change la réverbération.
         var ouvrage=Math.abs(z%432-205)<9;
-        c.strokeStyle=ouvrage?gris(43,49,58,lumiere(d,0)):gris(88,95,106,lumiere(d,0));
+        var teinteAnneau=ouvrage?gris(43,49,58,lumiere(d,0)):gris(88,95,106,lumiere(d,0));
         c.lineWidth=Math.max(1,(f/d)*(ouvrage ? .16 : .05));
         c.beginPath();
         cheminSection(c, ptsA, false);
+        if(d<26 && !ouvrage && !Reglages.mouvementReduit()){
+          var epaisseur=c.lineWidth;
+          c.lineWidth=epaisseur*2.6;
+          c.strokeStyle='rgba(6,13,22,'+(.32*Math.min(1,(26-d)/9))+')';c.stroke();
+          c.lineWidth=epaisseur;
+        }
+        c.strokeStyle=teinteAnneau;
         c.stroke();
       }
     }
@@ -3049,18 +3069,47 @@
       c.restore();
     }
 
-    function plafondStation(c, halle, debut, fin) {
+    // Ces dégradés verticaux sont indépendants de la position de la rame.
+    // Ne conserver que ceux de la station visible, à la hauteur du canevas.
+    var eclairageQuai;
+    function couleursQuai(c,halle){
+      if(eclairageQuai && eclairageQuai.halle===halle && eclairageQuai.h===H)return eclairageQuai;
+      var pied = c.createLinearGradient(0, cy, 0, H);
+      pied.addColorStop(0, '#111923');
+      pied.addColorStop(.36, '#344252');
+      pied.addColorStop(1, '#1c2732');
+      var reflet = c.createLinearGradient(0, cy, 0, H);
+      reflet.addColorStop(0, 'rgba(207,225,230,.12)');
+      reflet.addColorStop(1, 'rgba(249,231,196,.56)');
+      var murEclaire = c.createLinearGradient(0, cy - H * 0.25, 0, cy + H * 0.12);
+      murEclaire.addColorStop(0, '#b8c2c9');
+      murEclaire.addColorStop(0.35, halle===halles[1]?'#f8dfbf':halle===halles[2]?'#e1eff0':'#f2e7d0');
+      murEclaire.addColorStop(0.68, '#c6d1d7');
+      murEclaire.addColorStop(1, '#8a9ca9');
+      var sol = c.createLinearGradient(0, cy, 0, cy + H * 0.3);
+      sol.addColorStop(0, '#788794');
+      sol.addColorStop(0.57, '#b3b4b2');
+      sol.addColorStop(1, '#919da7');
+      var voute=halle.tons.map(function(ton,i){
+        var g=c.createLinearGradient(0,0,0,cy);
+        g.addColorStop(0,i===0 ? halle.haut : ton);
+        g.addColorStop(.58,i===0 && halle===halles[2] ? '#afd0d6' : ton);
+        g.addColorStop(1,halle.haut);
+        return g;
+      });
+      eclairageQuai={halle:halle,h:H,pied:pied,reflet:reflet,mur:murEclaire,sol:sol,voute:voute};
+      return eclairageQuai;
+    }
+
+    function plafondStation(c, halle, debut, fin, voute) {
       var p = halle.profil, bande = stationLongitudinale;
       var verre = halle === halles[2], atelier = halle === halles[1];
       var reduit = Reglages.mouvementReduit();
-      var fond = c.createLinearGradient(0, 0, 0, cy);
-      fond.addColorStop(0, halle.haut);
-      fond.addColorStop(1, halle.tons[0]);
-      bande(c, XC-p[0], SOMMET, XC+p[0], SOMMET, fond);
+      bande(c, XC-p[0], SOMMET, XC+p[0], SOMMET, voute[0]);
       var s, j;
       for (s = -1; s <= 1; s += 2) {
         for (j = 2; j < p.length; j += 2) {
-          bande(c, XC+s*p[j-2], p[j-1], XC+s*p[j], p[j+1], halle.tons[j/2]);
+          bande(c, XC+s*p[j-2], p[j-1], XC+s*p[j], p[j+1], voute[j/2]);
         }
         var rive = XC+s*p[0];
         bande(c, rive-s*0.13, SOMMET, rive, SOMMET, '#2c3944');
@@ -3096,8 +3145,17 @@
           }
         }
         c.strokeStyle = atelier ? 'rgba(27,34,41,.75)' : 'rgba(26,41,55,.52)';
-        c.lineWidth = Math.max(0.55, (atelier ? 0.19 : 0.10) * e);
+        // Filet de lumière sur le relief de chaque nervure.
+        var epaisseur=(atelier ? .21 : .135)*e;
+        c.lineWidth = Math.max(.55, epaisseur);
         c.stroke();
+        if(epaisseur>1.8){
+          c.save();
+          c.strokeStyle=atelier?'rgba(246,192,132,.36)':'rgba(205,228,238,.4)';
+          c.lineWidth=epaisseur*.32;
+          c.stroke();
+          c.restore();
+        }
         c.beginPath();
         for (s = -1; s <= 1; s += 2) {
           var support = milieu + s * (RX+0.86)*e;
@@ -3212,12 +3270,11 @@
       }
       var halle = aVue.style.halle;
       fondStation(c, loin, ligne, halle);
-      plafondStation(c, halle, debut, fin);
+      var tons=couleursQuai(c,halle);
+      plafondStation(c, halle, debut, fin, tons.voute);
       var bande = stationLongitudinale;
       // Un liseré de lumière sur la tête des rails, sous la verrière.
-      var reflet = c.createLinearGradient(0, cy, 0, H);
-      reflet.addColorStop(0, 'rgba(207,225,230,.12)');
-      reflet.addColorStop(1, 'rgba(249,231,196,.56)');
+      var pied=tons.pied, reflet=tons.reflet, murEclaire=tons.mur, sol=tons.sol;
       for (var rail = -1; rail <= 1; rail += 2) {
         var xr = VOIE * rail;
         bande(c, xr - 0.018, 0.17, xr + 0.018, 0.17, reflet);
@@ -3226,24 +3283,30 @@
       for (var s = -1; s <= 1; s += 2) {
         var bord = s > 0 ? XD : XG, mur = bord + s * PQ;
         var corniche = bord + s * 0.86;
-        // Les surfaces suivent les points de fuite. Le halo s'atténue
-        // au-dessus et sous la ligne du diffuseur, sans filtre de flou.
-        var murEclaire = c.createLinearGradient(0, cy - H * 0.25, 0, cy + H * 0.12);
-        murEclaire.addColorStop(0, '#b8c2c9');
-        murEclaire.addColorStop(0.35, halle===halles[1]?'#f8dfbf':halle===halles[2]?'#e1eff0':'#f2e7d0');
-        murEclaire.addColorStop(0.68, '#c6d1d7');
-        murEclaire.addColorStop(1, '#8a9ca9');
-        bande(c, bord, 0, bord, HQ, '#252f3c');
-        bande(c, bord, HQ - 0.35, bord, HQ - 0.17, '#344252');
-        bande(c, bord, HQ - 0.29, bord, HQ - 0.26, '#516173');
-        var sol = c.createLinearGradient(0, cy, 0, cy + H * 0.3);
-        sol.addColorStop(0, '#788794');
-        sol.addColorStop(0.57, '#b3b4b2');
-        sol.addColorStop(1, '#919da7');
+        // Nez de dalle en saillie et gaine dans la réservation en dessous.
+        bande(c, bord, 0, bord, HQ, pied);
+        bande(c, bord, .04, bord, .23, 'rgba(5,12,22,.55)');
+        bande(c, bord, .50, bord, .92, '#131c27');
+        bande(c, bord, .58, bord, .72, '#3a4958');
+        bande(c, bord, .68, bord, .71, '#637382');
+        if(!Reglages.mouvementReduit()){
+          var seuil=Math.max(proche,Math.abs(bord)*f/(L*.55));
+          var premier=fin-1.6-x;
+          premier-=Math.max(0,Math.ceil((premier-23)/4.2))*4.2;
+          for(var z=premier;z>seuil;z-=4.2){
+            var u=px(bord,z),e=f/z;
+            if(u< -e*.14||u>L+e*.14)continue;
+            var l=Math.max(1,.12*e*Math.abs(bord)/z);
+            c.fillStyle='#192532';c.fillRect(u-l,py(.9,z),2*l,.84*e);
+            c.fillStyle='#465666';c.fillRect(u-l,py(.86,z),l,.73*e);
+            c.fillStyle='#71808a';c.fillRect(u-l,py(.73,z),l,.04*e);
+          }
+        }
         bande(c, bord, HQ, mur, HQ, sol);
         bande(c, corniche, HQ, corniche + s * 0.45, HQ, 'rgba(255,235,180,.12)');
         bande(c, bord, HQ, bord + s * 0.51, HQ, '#eab849');
-        bande(c, bord, HQ - 0.14, bord, HQ, '#131c28');
+        bande(c, bord, HQ - 0.14, bord, HQ, '#141d28');
+        bande(c, bord, HQ - 0.055, bord, HQ, '#68747b');
         bande(c, bord, HQ, bord + s * 0.046, HQ, '#ffe29a');
         bande(c, bord + s * 0.50, HQ, bord + s * 0.57, HQ, '#59534a');
         bande(c, mur, HQ, mur, HQT, murEclaire);
@@ -3282,6 +3345,17 @@
         }else quadFlanc(c,X,HQT-.15,HQT-.05,d-longueur+.04,d+longueur-.04,teinte);
         quadFlanc(c,bord,HQ-.07,HQ-.02,d-.76,d+.76,'rgba(250,237,192,.58)');
         if(d<25 && e>12){
+          // Projeter le halo sur le sol, dans l’axe du quai. Les bords
+          // restent à l'intérieur de la dalle, même à son extrémité.
+          var rayon=Math.min(2.6,d*.38,z-debut,fin-z);
+          var centre=bord+s*1.72;
+          var clarte=verre?'rgba(214,246,255,.32)':atelier?'rgba(255,209,135,.36)':'rgba(255,244,206,.34)';
+          c.save();
+          c.globalAlpha*=Math.min(1,(25-d)/7);
+          c.translate(px(centre,d),py(HQ,d));
+          c.transform(e,0,centre*e/d,(OEIL-HQ)*e/d,0,0);
+          c.drawImage(tache('sol'+halle.pas,clarte,'rgba(255,248,226,0)'),-1.45,-rayon,2.9,2*rayon);
+          c.restore();
           var dx=px(bord+s*.32,d);
           c.drawImage(tache('rive','rgba(255,244,204,.42)','rgba(255,244,204,0)'),dx-e*.44,py(HQ,d)-e*.09,e*.88,e*.18);
         }
@@ -3452,11 +3526,21 @@
       surQuai(c,X,d);
       c.translate(0,-11);
       c.fillStyle = '#283643';
-      c.fillRect(-97,-261,5,28); c.fillRect(92,-261,5,28);
+      var haut=-(HQT-HQ)*100+11;
+      c.fillRect(-97,haut,5,-240-haut); c.fillRect(92,haut,5,-240-haut);
+      c.fillStyle='#657480';
+      c.fillRect(-103,haut,17,5); c.fillRect(86,haut,17,5);
+      c.fillStyle='#283643';
       c.fillRect(-146,-244,294,82);
       c.fillStyle = '#839297'; c.fillRect(-145,-247,290,79);
       c.fillStyle = '#101f2c'; c.fillRect(-142,-244,284,73);
       c.fillStyle = '#364855'; c.fillRect(-87,-203,223,2);
+      if(e>14){
+        c.fillStyle='rgba(190,223,238,.075)';
+        c.beginPath();c.moveTo(-142,-244);c.lineTo(142,-244);
+        c.lineTo(142,-230);c.lineTo(-142,-209);c.fill();
+        c.fillStyle='#536571';c.fillRect(-142,-171,284,3);
+      }
       if (e > 8) {
         pastille(c,l,-115,-220,19);
         c.textAlign = 'left'; c.fillStyle = '#eff7ff';
