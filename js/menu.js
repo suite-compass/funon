@@ -85,15 +85,15 @@
     document.body.classList.toggle('au-menu', oui);
   }
 
-  function montrer() {
+  function montrer(reprise) {
     basculer(true);
     if (!$('menu-cartes').children.length) $('menu-cartes').append(...cles.map(carte));
+    Reperes.reprise(reprise);
     $('menu').scrollTop = 0;
   }
 
   function revenir() {
-    avant();
-    montrer();
+    montrer(avant());
     $('titre-menu').focus({ preventScroll: true });
   }
 

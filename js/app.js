@@ -180,6 +180,7 @@
   function versMenu() {
     if (!auMenu) { auMenu = true; pause(true); }
     cadrer('');
+    return cleCourante;
   }
 
   /* Une carte du menu. Le toucher est un vrai geste : c'est le moment
