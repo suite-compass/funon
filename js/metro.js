@@ -1351,6 +1351,7 @@
       Son.butee(fermait);
       portes = fermait ? 'fermees' : 'ouvertes';
       portesT = 0;
+      if (!fermait) preparerEchange(arrets[stationSousLaRame()]);
       if (fermait && desserte === 'encours') {
         /* La desserte est faite, et le compteur repart d'ici. Ce qui
            reste à attendre est le temps de pose avant de s'ébranler, et
@@ -4042,7 +4043,6 @@
       var pas=p*2.15, z=d+(proche?-pas:pas);
       if(z<PRES||z>=37)return;
       var phase=pas*5.45, mouv=Math.min(1,Math.min(p,1-p)*9);
-      var amplitude=mouv*Math.sin(phase), pieds=.20*amplitude;
       X+=s*p*(proche ? .91:.83);
       // Le trajet se termine côté escalier. Les pieds et le regard
       // se dirigent vers le même côté du quai.
@@ -4051,7 +4051,15 @@
       ombreAuSol(c,X-s*.2,X+s*.2,z,z+.09,s);
       surQuai(c,X,z);c.scale(sens,1);
       if(z>30)c.globalAlpha*=borne((37-z)/7,0,1);
-      var pers=portrait(7,tenue);
+      pasVoyageur(c,7,tenue,phase,mouv);
+      c.restore();
+    }
+
+    // Les mêmes pas et les mêmes vêtements devant et derrière la cabine.
+    // Les pieds se lèvent en alternance, avec un bras en opposition.
+    function pasVoyageur(c,pose,tenue,phase,mouv){
+      var pers=portrait(pose,tenue);
+      var amplitude=mouv*Math.sin(phase), pieds=(pose===5 ? .12 : .20)*amplitude;
       var dy=2*mouv*Math.cos(2*phase);
       for(var j=-1;j<=1;j+=2){
         var pied=j*(7+pieds*100), levee=Math.max(0,j*Math.cos(phase))*mouv;
@@ -4060,12 +4068,14 @@
         c.strokeStyle='#152333';c.lineWidth=9;
         c.beginPath();c.moveTo(pied-3,-5-9*levee);c.lineTo(pied+13,-5-9*levee);c.stroke();
       }
+      // La valise reste au sol quand le buste se déplace.
+      if(pose===5)c.drawImage(pers.image,51,118,36,66,15,-65,36,66);
       c.translate(0,dy);
-      c.drawImage(pers.image,0,0,96,105,-36,-183,96,105);
+      var hauteur=pose===5?118:105;
+      c.drawImage(pers.image,0,0,96,hauteur,-36,-183,96,hauteur);
       c.translate(pers.x,pers.y);
-      c.rotate(.42*amplitude);
-      c.drawImage(pers.image,0,184,96,60,-32,-pers.ancrage,96,60);
-      c.restore();
+      c.rotate(pose===7 ? .42*amplitude:pers.inclinaison);
+      c.drawImage(pers.image,0,184,96,60,-32,-(pers.ancrage||41),96,60);
     }
 
     function angleVoyageur(pose,s,d,gare) {
@@ -4751,6 +4761,11 @@
       var e=f/z, assis=rang%3!==0,hauteur=assis?2.03:2.33;
       c.translate(px(X,z),py(hauteur,z));
       c.scale(e*Math.min(1,Math.abs(X)/z+.23),e);
+      silhouetteRame(c,rang,assis);
+      c.restore();
+    }
+
+    function silhouetteRame(c,rang,assis){
       if(assis){
         c.fillStyle='#626566';c.fillRect(-.34,.1,.49,.37);
         c.fillStyle='#858784';c.fillRect(-.34,.1,.49,.04);
@@ -4769,6 +4784,30 @@
       }
       c.beginPath(); c.moveTo(-.25,.84); c.lineTo(-.215,.26);
       c.quadraticCurveTo(0,.026,.215,.26); c.lineTo(.25,.84); c.fill();
+    }
+
+    // De l'autre côté des voies, seuls les vantaux côté quai s'ouvrent.
+    // On voit une silhouette en retrait à travers les deux vitres fermées.
+    function passageEnFace(c,X,a,b,rang){
+      a=Math.max(PRES,a+.10);b-=.10;
+      if(b<=a)return;
+      var gauche=px(X,a),droite=px(X,b);
+      if(droite-gauche<12 || droite<0 || gauche>L)return;
+      var t=ARRET_CROISE-croise.pause-.35-PORTES_DUREE;
+      var duree=(ARRET_CROISE-.83-2*PORTES_DUREE)/2;
+      var sort=t<duree;
+      var p=t/duree-(sort?0:1);
+      if(p<=0 || p>=1)return;
+      var avance=sort?p:1-p;
+      var z=a+(b-a)*(.05+.9*avance);
+      var e=f/z*(.86-.26*avance);
+      c.save();c.beginPath();
+      c.moveTo(gauche,py(1.63,a));c.lineTo(gauche,py(2.34,a));
+      c.lineTo(droite,py(2.34,b));c.lineTo(droite,py(1.63,b));c.clip();
+      c.globalAlpha*=.78*borne(Math.min(p,1-p)*6,0,1);
+      c.translate(px(X,z),py(2.19+.016*Math.sin(p*6*Math.PI),z));
+      c.scale((sort?1:-1)*e*.83,e);
+      silhouetteRame(c,rang+(sort?0:1),false);
       c.restore();
     }
 
@@ -4933,6 +4972,8 @@
                 }
               }
             }
+            if(ouverture===1 && publicVisible && !reduit && mc<16 && jp%2===0)
+              passageEnFace(c,Xf,za,zb,k+jp);
             quadFlanc(c,Xf,2.25,2.29,za+.1,zb-.1,'rgba(248,246,225,.42)');
             quadFlanc(c,Xf,.75,.80,za,zb,gris(222,178,91,lv));
             quadFlanc(c,Xf,1.53,2.40,mc-.06,mc+.06,gris(130,145,158,lv));
@@ -5892,6 +5933,68 @@
     // Vue arrière indépendante du statut d'arrêt. Le quai reste visible
     // tant que l'arrière de la rame n'en est pas sorti.
     var miroir=null, etatMiroir={}, refletMiroir=null;
+    // Un échange par desserte. Le temps du jeu se fige pendant une pause.
+    // Même si on demande aussitôt la fermeture, les cinq secondes de
+    // sonnerie suffisent pour dégager le seuil sans retarder la conduite.
+    function preparerEchange(a){
+      if(!a || a.echange || x<a.pos-DEPART_QUAI+14 || x>a.pos+MARGE_NEZ)return;
+      var monte=null;
+      if(a!==arrets[arrets.length-1]){
+        for(var i=0;i<a.droite.length;i++){
+          var o=a.droite[i],d=x-o.z;
+          if(o.type==='attente' && d>=6.5 && d<16){
+            monte={objet:o,tenue:(a.style.variante+a.index+i)%3,
+                   pose:poseQuai(a,1,o.type,o.z),distance:d};
+            break;
+          }
+        }
+      }
+      var descend=a!==arrets[0];
+      if(!monte && !descend)return;
+      a.echange={debut:horlogeImage,descend:descend,monte:monte,
+                 prochain:descend?2.54:.24};
+    }
+
+    function tempsEchange(a){
+      return a && a.echange ? horlogeImage-a.echange.debut : -1;
+    }
+
+    function echangeActif(a){
+      var t=tempsEchange(a);
+      if(t<0 || (portes!=='ouvertes' && portes!=='avertissement'))return false;
+      return t<(a.echange.monte ? a.echange.prochain+2.22 : 2.54);
+    }
+
+    // Dans le miroir (440 × 208), le seuil de la première porte ouverte
+    // va de 32 à 91. Le jambage de gauche cache la personne à l'intérieur.
+    function passagePorte(g,a){
+      var t=tempsEchange(a), echange=a.echange;
+      var sort=echange.descend && t<2.54, m=echange.monte;
+      if(!sort && (!m || t<echange.prochain))return;
+      var phase=sort?(t-.08)/2.46:(t-echange.prochain)/2.22;
+      if(phase<=0 || phase>=1)return;
+      var tenue=sort?(m?m.tenue+1:a.index+a.style.variante)%3:m.tenue;
+      var pose=sort?7:m.pose;
+      var p=phase*(.68+.32*phase*(3-2*phase));
+      var k=sort?1:-1;
+      var origine=sort?0:269+(pose===5?1.07:.77)*398/m.distance;
+      var u=sort?-10+487*p:origine-(origine+12)*p;
+      var quai=borne((u-61.5)/(sort?415:origine-61.5),0,1);
+      var e=49+quai*((sort?65:398/m.distance)-49);
+      var sol=91+1.54*e;
+      var marche=borne(Math.min(phase,1-phase)*9,0,1);
+      g.save();
+      g.beginPath();g.rect(32,12,396,184);g.clip();
+      g.translate(u,sol);
+      if(u>52){
+        g.fillStyle='rgba(12,21,30,.32)';g.beginPath();
+        g.ellipse(0,0,.36*e,.065*e,0,0,Math.PI*2);g.fill();
+      }
+      g.scale(k*gabarit(pose,tenue)*e/100,(1+(tenue-1)*.045)*e/100);
+      pasVoyageur(g,pose,tenue,p*Math.PI*(sort?8:6),marche);
+      g.restore();
+    }
+
     function retroviseur(c) {
       var r=Reglages.courant();
       if (!r.retroviseur) return;
@@ -5911,9 +6014,10 @@
       // En mouvement réduit, deux décors fixes, sans défilement dans la vitre.
       var position=reduit?(a && x<=a.pos+MARGE_NEZ?a.pos:0):x;
       if(reduit && a && x>a.pos+MARGE_NEZ)a=null;
-      // À l'arrêt, les gestes lents ne demandent que dix mises à jour
-      // par seconde dans la petite vitre. Pas de rafraîchissement à vide.
-      var gestesQuai=!reduit && !v && a && r.voyageurs && horlogeImage-m.t>=.1;
+      // Pendant le passage, suivre les images de la cabine à quai (30/s).
+      // Revenir ensuite à dix mises à jour par seconde pour les gestes lents.
+      var gestesQuai=!reduit && !v && a && r.voyageurs &&
+        horlogeImage-m.t>=(echangeActif(a)?1/30-.001:.1);
       var mobile=m.position!==position && (horlogeImage-m.t>=1/24 || !v || horlogeImage<m.t);
       if (mobile || gestesQuai || m.a!==a || m.phase!==phase || m.voy!==r.voyageurs || m.portes!==portes || m.reduit!==reduit) {
         m.a=a;m.phase=phase;m.voy=r.voyageurs;m.portes=portes;m.reduit=reduit;
@@ -5939,6 +6043,10 @@
       var meubles=a.droite;
       for(var i=meubles.length-1;i>=0;i--){
         var obj=meubles[i],type=obj.type;
+        // Dès le premier pas la silhouette mobile remplace celle du quai.
+        if(type==='attente' && a.echange && a.echange.monte &&
+           a.echange.monte.objet===obj && !Reglages.mouvementReduit() &&
+           tempsEchange(a)>a.echange.prochain)continue;
         var d=position-obj.z;
         // La marche est terminée lorsque la cabine a dépassé le voyageur.
         if(type==='marche')d+=obj.z>a.pos?2.15:-2.15;
@@ -6120,14 +6228,14 @@
           var y=91+1.54*398/d;
           rect('rgba(30,46,54,.22)',269-(y-91)*1.46,y,310,1);
         }
-        pan('#172534',-171,267,-52,267);
-        pan('#46586a',-135,267,-121,267);
-        pan('#819099',-124,267,-121,267);
-        pan('#63707a',-82,267,-55,267);
-        pan('#ffe29a',-55,267,-49,267);
-        pan('#eab849',-49,267,9,267);
-        pan('#786742',9,267,13,267);
-        pan('rgba(42,49,60,.13)',13,267,59,267);
+        pan('#172534',-175,267,-104,267);
+        pan('#46586a',-163,267,-141,267);
+        pan('#819099',-146,267,-141,267);
+        pan('#63707a',-141,267,-112,267);
+        pan('#ffe29a',-112,267,-106,267);
+        pan('#eab849',-106,267,-48,267);
+        pan('#786742',-48,267,-44,267);
+        pan('rgba(42,49,60,.13)',-44,267,2,267);
         if(!sortie){
           rect('#535f69',269-6.5*e,91-2.5*e,8.8*e,4.04*e);
           rect(a.style.teinte,269+.53*e,91-.62*e,1.77*e,.24*e);
@@ -6169,7 +6277,7 @@
         }
         baie('#52636d',-276,-248,-.36,.055);
         baie('#d1d7d2',-167,-150,-.36,.055);
-        baie('#182b35',-242,-173,-.61,.297);
+        baie('#182b35',-242,-173,-.61,.387);
         baie('#efdfbf',-239,-176,-.57,.196);
         baie('#626c72',-239,-176,-.34,-.033);
         baie('#363f45',-213,-209,-.35,-.03);
@@ -6178,15 +6286,16 @@
         baie('#e5b951',-232,-230,-.55,.18);
         baie('#e5b951',-190,-188,-.55,.18);
         baie('#fffbe5',-239,-176,-.51,-.47);
-        baie('#504f50',-239,-176,.196,.275);
+        baie('#504f50',-239,-176,.196,.35);
+        baie('#d7d4be',-239,-176,.35,.365);
         for(var s=-1;s<=1;s+=2){
           var u=s<0?-241:-207+29*p,b=s<0?-208-29*p:-174;
-          baie('#dce2e0',u,b,-.60,.28);
+          baie('#dce2e0',u,b,-.60,.365);
           baie('#384958',u+.7,b-.7,-.43,.04);
           baie('#70818d',u+1,b-1,-.38,-.31);
           baie('#39464e',u+.3,b-.3,.226,.25);
           baie('#286686',u,b,.083,.183);
-          baie('#212e39',u,u+.9,-.60,.28);
+          baie('#212e39',u,u+.9,-.60,.365);
         }
         baie(portes==='avertissement'?'#ffb438':'#e6f4e3',-217,-198,-.649,-.616);
         g.restore();
@@ -6203,6 +6312,7 @@
         }else g.fillStyle=ombre;
         g.beginPath();g.moveTo(-32,-64);g.lineTo(269,91);g.lineTo(-32,211);g.fill();
       }
+      if(voyageurs && p===1 && echangeActif(a) && !Reglages.mouvementReduit())passagePorte(g,a);
       if(!refletMiroir){
         refletMiroir=g.createLinearGradient(0,0,80,208);
         refletMiroir.addColorStop(0,'rgba(239,249,255,.3)');
