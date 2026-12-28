@@ -300,16 +300,46 @@
     source.start();
   }
 
+  // Talon, semelle et petit ressaut de roulette sur un joint de dalle.
+  // Deux tampons mono de 140 ms, construits au premier passage uniquement.
+  var pasQuai=[];
+  function appui(volume,roue,alterne){
+    var id=roue?1:0;
+    if(!pasQuai[id]){
+      var hz=ctx.sampleRate,n=Math.ceil(.14*hz);
+      var buffer=pasQuai[id]=ctx.createBuffer(1,n,hz);
+      var data=buffer.getChannelData(0),grain=tampon().getChannelData(0),sourd=0;
+      for(var i=0;i<n;i++){
+        var t=i/hz;
+        sourd+=.19*(grain[i]-sourd);
+        var corps=Math.sin(6.283*t*(roue?227:115-170*t));
+        var frottement=Math.exp(-Math.abs(t-(roue?.028:.062))*69);
+        data[i]=Math.min(1,t/ATTAQUE,(.14-t)*110)*
+          ((.68*corps+sourd)*Math.exp(-(roue?63:36)*t)+sourd*frottement);
+      }
+    }
+    var src=ctx.createBufferSource(), gain=ctx.createGain();
+    src.buffer=pasQuai[id];src.playbackRate.value=alterne?.93:1.04;
+    gain.gain.value=volume*(alterne?.84:1);
+    src.connect(gain);gain.connect(filtre);src.start();
+  }
+
   function conduite() {
     var roule = nappe('lowpass', 300, 0.8, 0.30);
     var moteur = bourdon(0.17);
     var crisse = nappe('bandpass', 2300, 7, 0.085);
     var freinArme=false, echappement=-1, precedent=null;
+    var fondQuai=null,roulettes=null,dernierPas=-1,dernierJoint=-1;
+    function viderQuai(){
+      if(fondQuai){fondQuai.arreter();fondQuai=null;}
+      if(roulettes){roulettes.arreter();roulettes=null;}
+      dernierPas=dernierJoint=-1;
+    }
     var vivant = true;
 
     return {
       /* v : vitesse en m/s. frein : 0 à 1. */
-      viser: function (v, frein, station, traction, position, fond, courbure, portes, entree, aiguille) {
+      viser: function (v, frein, station, traction, position, fond, courbure, portes, entree, aiguille, foule, pas, valise) {
         if (!vivant) return;
         var r = Math.min(1, v / 16);
         var ouverture = station || 0;
@@ -331,6 +361,25 @@
         var souffle=t>=0 && t<.55 && v<.4 ? (1-t/.55) : 0;
         // Ventilation, appel d'air et fond de quai partagent le bruit du roulement.
         var air=(entree||0)*r,quai=(portes||0)*ouverture;
+        // Deux bandes de bruit sans paroles. Rien de plus à mixer en tunnel.
+        if(ctx && actif() && foule && ouverture>.1 && v<8){
+          var temps=ctx.currentTime;
+          var presence=ouverture*Math.min(1,(8-v)/5)*mix*foule;
+          if(!fondQuai)fondQuai=nappe('bandpass',540,2.1,.063,.24);
+          var flux=.78+.12*Math.sin(temps*3.1)+.09*Math.sin(temps*5.7);
+          fondQuai.couper(480+75*Math.sin(temps*2.7)+112*flux+155*quai);
+          fondQuai.viser(presence*(.16+.84*quai)*flux);
+          if(pas>=0 && pas!==dernierPas && quai>.6){
+            appui(.046*mix*quai,false,pas%2);
+          }
+          dernierPas=pas;
+          if(valise>=0 && quai>.6){
+            if(!roulettes)roulettes=nappe('bandpass',910,1.3,.033,.29);
+            roulettes.viser(mix*(.65+.21*Math.sin(temps*22)));
+            if(valise!==dernierJoint)appui(.028*mix*quai,true,valise%2);
+            dernierJoint=valise;
+          }else if(roulettes){roulettes.arreter();roulettes=null;dernierJoint=-1;}
+        }else if(fondQuai)viderQuai();
         var vent=.057*Math.max(0,1-v/2);
         var fluctuation=ctx ? .85+.15*Math.sin(ctx.currentTime*1.6) : 1;
         roule.viser((roulement*(1-.55*ouverture)+.22*souffle+vent+.13*air+.082*quai*fluctuation)*mix);
@@ -373,6 +422,7 @@
         vivant = false;
         roule.arreter();
         moteur.arreter();
+        viderQuai();
         crisse.arreter();
       }
     };
@@ -451,13 +501,28 @@
   }
 
   /* Deux notes avant la prise de parole. */
-  function annonce() {
+  function annonce(halle) {
     if (!actif() || !reveiller()) return;
     placeLibre();
-    note('sine', 659, 659, 0.34, 0.18);
+    // Réflexion du carillon seulement. La synthèse vocale de l'appareil
+    // suit un circuit indépendant et reste intelligible.
+    var reflet=null;
+    if(halle>=0 && halle<3){
+      reflet=ctx.createDelay(.12);
+      reflet.delayTime.value=[.056,.038,.074][halle];
+      var niveauReflet=ctx.createGain();
+      niveauReflet.gain.value=[.105,.075,.13][halle];
+      reflet.connect(niveauReflet);niveauReflet.connect(filtre);
+    }
+    var premiere=note('sine', 659, 659, 0.34, 0.18);
+    if(reflet)premiere.gain.connect(reflet);
     var attendre = setTimeout(function () {
       clearTimeout(attendre);
-      if (actif() && ctx) { placeLibre(); note('sine', 880, 880, 0.46, 0.16); }
+      if (actif() && ctx) {
+        placeLibre();
+        var seconde=note('sine', 880, 880, 0.46, 0.16);
+        if(reflet)seconde.gain.connect(reflet);
+      }
     }, 220);
   }
 
