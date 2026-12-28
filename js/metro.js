@@ -1480,7 +1480,8 @@
         lampes.push({ z: prochaineLampe, cote: (compteurLampe++ % 2) ? 1 : -1 });
         prochaineLampe += Math.max(LAMPE_ECART_M, v * LAMPE_ECART_S);
       }
-      while (lampes.length && lampes[0].z < x - 10) lampes.shift();
+      // Garder aussi les dernières appliques visibles dans le rétroviseur.
+      while (lampes.length && lampes[0].z < x - LONG_RAME) lampes.shift();
     }
 
     /* ---- La conduite de la rame d'en face ----
@@ -2789,6 +2790,32 @@
         if (d >= fin) break;
       }
       if (p.length < 6) return;
+      // Éviter les bandes entièrement hors champ sur un écran étroit.
+      var visible=false;
+      for(var i=0;i<p.length;i+=3){
+        if(s>0?p[i]-.34*p[i+1]<=L:p[i]+.34*p[i+1]>=0){visible=true;break;}
+      }
+      if(!visible)return;
+      // Les banquettes et la naissance du cintre suivent les points
+      // déjà projetés pour les câbles, y compris au raccord des quais.
+      function rive(xa,ya,xb,yb,couleur){
+        var i;
+        c.fillStyle=couleur;c.beginPath();
+        for(i=0;i<p.length;i+=3)
+          c.lineTo(p[i]+s*(.14-xa)*p[i+1],cy+(OEIL-ya)*p[i+1]);
+        for(i=p.length-3;i>=0;i-=3)
+          c.lineTo(p[i]+s*(.14-xb)*p[i+1],cy+(OEIL-yb)*p[i+1]);
+        c.closePath();c.fill();
+      }
+      rive(.48,0,.48,.26,'#101722');
+      rive(0,.26,.48,.26,'rgba(118,129,135,.38)');
+      rive(.43,.26,.48,.26,'rgba(185,192,188,.40)');
+      rive(0,.26,0,.49,'rgba(8,15,24,.50)');
+      if(!reduit){
+        rive(0,HM-.09,0,HM,'rgba(6,13,22,.33)');
+        rive(0,HM,.045,HM+.02,'rgba(162,172,181,.24)');
+        rive(0,1.14,0,1.31,'rgba(8,12,20,.18)');
+      }
       // Une silhouette commune dans l'ombre, un filet sur la gaine du haut.
       function gaine(y, rayon, couleur) {
         c.fillStyle = couleur;
@@ -2819,6 +2846,14 @@
         var z = attaches[j], patte = mur - s * 0.23;
         face(c, [[mur,1.31,z],[patte,1.31,z],[patte,1.83,z],[mur,1.83,z]], '#1c252f');
         face(c, [[patte,1.34,z],[patte,1.8,z],[patte,1.8,z+0.12],[patte,1.34,z+0.12]], '#516071');
+        if(z<16){
+          // Équerre de fixation et goujons sur la face exposée.
+          var t=f/z, bord=px(patte+s*.065,z),r=.019*t;
+          c.fillStyle='#84919a';
+          c.fillRect(bord-r,py(1.76,z),2*r,2*r);
+          c.fillRect(bord-r,py(1.40,z),2*r,2*r);
+          quadFlanc(c,patte,1.31,1.38,z,z+.31,'#334252');
+        }
       }
     }
 
@@ -2864,7 +2899,18 @@
         c.translate(sx, sy);
         c.transform(Math.max(0.24, Math.abs(mur) * 1.7 / d), s * 0.08, 0, 1, 0, 0);
         var g=tache('mur','rgba(255,221,167,.31)','rgba(251,187,115,0)','rgba(255,208,135,.13)');
-        c.drawImage(g,-1.16*e,-1.16*e,2.32*e,2.32*e);
+        c.drawImage(g,-1.65*e,-1.32*e,3.3*e,3.15*e);
+        c.restore();
+      }
+      // Le halo se prolonge sur la banquette, en perspective, sans
+      // dépasser les limites du tunnel ni laver les signaux.
+      if(proche && !reduit && d>2.8 && d<24 && !quaiA(lampe.z-2) && !quaiA(lampe.z+2)){
+        var milieu=mur-s*.24;
+        c.save();
+        c.globalAlpha*=borne((24-d)/8,0,1)*borne((d-2.8)/2,0,1);
+        c.translate(px(milieu,d),py(.26,d));
+        c.transform(e,0,milieu*e/d,(OEIL-.26)*e/d,0,0);
+        c.drawImage(tache('banquette','rgba(255,215,154,.35)','rgba(243,181,96,0)'),-.24,-1.95,.48,3.9);
         c.restore();
       }
       // Boîtier saillant et diffuseur vus en perspective.
@@ -2876,6 +2922,8 @@
         quadFlanc(c, corps, y-.094, y+.094, d+0.07, z2-0.07, reduit ? '#bcb29c' : '#f7d9a1');
         if (!reduit) quadFlanc(c, corps, y-.044, y+.052, d+0.09, z2-0.09, '#fff3d4');
         if (!reduit && d < 12) {
+          face(c,[[corps,y+.17,d],[mur,y+.17,d],[mur,y+.12,d],[corps,y+.12,d]],'#69717a');
+          quadFlanc(c,corps,y+.134,y+.156,d+.03,z2-.03,'#c2af8d');
           quadFlanc(c, corps, y-.14, y+.14, d+.18, d+.208, '#665d50');
           quadFlanc(c, corps, y-.14, y+.14, z2-.208, z2-.18, '#665d50');
         }
@@ -3128,12 +3176,49 @@
           bande(c, rive, SOMMET-0.04, rive+s*0.32, SOMMET-0.07, '#ccd3cc');
         }
       }
+      // Les refends de la verrière, les membrures d'acier et les joints
+      // d'émail partagent le même profil longitudinal que la voûte.
+      for(s=-1;s<=1;s+=2){
+        if(verre){
+          bande(c,XC+s*.78,SOMMET,XC+s*2.15,SOMMET,'rgba(215,246,255,.19)');
+          bande(c,XC+s*2.16,SOMMET,XC+s*2.24,SOMMET,'#314857');
+          bande(c,XC+s*.61,SOMMET,XC+s*.67,SOMMET,'#c6e4ea');
+        }else if(atelier){
+          bande(c,XC+s*2.81,SOMMET,XC+s*3.27,SOMMET,'#473934');
+          bande(c,XC+s*2.91,SOMMET,XC+s*3.17,SOMMET,'#ccaa7f');
+        }else{
+          bande(c,XC+s*2.78,5.74,XC+s*2.85,5.73,'rgba(209,226,229,.48)');
+          bande(c,XC+s*4.65,5.43,XC+s*4.74,5.405,'rgba(42,58,71,.48)');
+        }
+      }
       if (reduit) return;
       // Les traverses, solidaires de la station, ont une sous-face ombrée.
       for (var z = fin - 8; z > Math.max(x + PRES, debut); z -= halle.pas) {
         var d = z - x;
         if (d > 70) continue;
         var e = f / d, milieu = px(XC, d);
+        // Les joints secondaires s'effacent avant de devenir trop serrés.
+        if(d<34 && z-halle.pas>debut){
+          var pas=halle.pas/(verre?4:atelier?2:3);
+          c.beginPath();
+          for(var dz=d-pas;dz>Math.max(3.35,d-halle.pas+.01);dz-=pas){
+            var m=px(XC,dz),k=f/dz;
+            if(atelier || verre){
+              c.moveTo(m-p[0]*k,py(SOMMET,dz));
+              c.lineTo(m+p[0]*k,py(SOMMET,dz));
+            }else{
+              c.moveTo(m-p[8]*k,py(p[9],dz));
+              for(j=6;j>=0;j-=2)c.lineTo(m-p[j]*k,py(p[j+1],dz));
+              for(j=0;j<=8;j+=2)c.lineTo(m+p[j]*k,py(p[j+1],dz));
+            }
+          }
+          var opacite=c.globalAlpha;
+          c.globalAlpha*=borne((34-d)/9,0,1);
+          c.lineWidth=Math.max(.6,(verre ? .068 : .035)*e);
+          c.strokeStyle=verre?'rgba(26,56,71,.5)':'rgba(24,37,48,.22)';
+          c.stroke();
+          c.globalAlpha=opacite;
+        }
         c.beginPath();
         for (j = p.length - 2; j >= 0; j -= 2) c.lineTo(milieu - p[j]*e, py(p[j+1], d));
         for (j = 0; j < p.length; j += 2) c.lineTo(milieu + p[j]*e, py(p[j+1], d));
@@ -3141,6 +3226,12 @@
           var y = py(atelier ? 5.22 : 5.30, d), large = (RX+0.86)*e;
           c.moveTo(milieu-large, y);
           c.lineTo(milieu+large, y);
+          if(atelier && e>6){
+            // Treillis ajouré, avec points d'appui sur la poutre basse.
+            var trav=(RX+.86)*e/4;
+            c.moveTo(milieu-4*trav,y);
+            for(var n=-3;n<=4;n++)c.lineTo(milieu+n*trav,n%2?py(SOMMET,d):y);
+          }
           if (verre) {
             c.moveTo(milieu-2.28*e, py(SOMMET,d));
             c.lineTo(milieu-1.42*e, y);
@@ -3197,6 +3288,22 @@
       c.fillStyle = enduit;
       c.fill();
 
+      // La couronne reprend les sommets du tunnel. Seule sa face externe
+      // reçoit les joints, ainsi l'ouverture reste libre même en courbe.
+      if(e>7){
+        c.beginPath();
+        for(var t=2;t<tube.length-2;t+=2){
+          var u=tube[t]-XC,y=tube[t+1];
+          c.lineTo(u*1.085,y+(y+HM-OEIL)*.07);
+        }
+        c.lineWidth=.32;c.strokeStyle='#65717b';c.stroke();
+        c.beginPath();
+        for(var t=2;t<tube.length-2;t+=2){
+          var u=tube[t]-XC,y=tube[t+1];
+          c.moveTo(u,y);c.lineTo(u*1.12,y+(y+HM-OEIL)*.105);
+        }
+        c.lineWidth=.046;c.strokeStyle='#33414b';c.stroke();
+      }
       // Double retour autour de l'ouverture du tunnel de sortie.
       c.beginPath();
       c.moveTo(-RX, bas);
@@ -3204,7 +3311,7 @@
       c.lineTo(RX, bas);
       c.lineJoin = 'round';
       c.lineWidth = 0.39;
-      c.strokeStyle = '#4c5a68';
+      c.strokeStyle = '#89939b';
       c.stroke();
       c.lineWidth = 0.22;
       c.strokeStyle = '#1c2733';
@@ -3221,12 +3328,16 @@
       }
       // Le cartouche frontal reste lisible sur une vitre étroite.
       if (e > 4) {
+        c.fillStyle='rgba(20,29,39,.33)';
+        c.fillRect(-3.82,voute+.25,7.64,1.21);
         c.fillStyle = '#283542';
         c.fillRect(-3.78, voute + 0.21, 7.56, 1.14);
         c.fillStyle = '#d1dce4';
         c.fillRect(-3.74, voute + 0.11, 7.48, 1.12);
         c.fillStyle = aVue.style.teinte;
         c.fillRect(-3.67, voute + 0.17, 7.34, 1.00);
+        c.fillStyle='rgba(255,255,255,.13)';
+        c.fillRect(-3.67,voute+.17,7.34,.32);
         c.beginPath();
         c.arc(-3.08, voute + 0.67, 0.43, 0, Math.PI * 2);
         c.fillStyle = ligne.couleur;
@@ -3525,8 +3636,7 @@
     function afficheur(c, a, s, X, d) {
       var e = f/d;
       var l = Reseau.ligne(ligneIdx);
-      var retour = l.stations[iDepart < iDestination ? 0 : l.stations.length-1];
-      var but = s > 0 ? arrets[arrets.length-1].nom : retour;
+      var but = s > 0 ? arrets[arrets.length-1].nom : terminusRetour(l);
       surQuai(c,X,d);
       c.translate(0,-11);
       c.fillStyle = '#283643';
@@ -3717,8 +3827,19 @@
       }
     }
 
-    // Cinq poses de profil, chacune en trois tenues. Un seul dessin à
-    // la première apparition, aucune texture si les voyageurs sont masqués.
+    // Le même voyageur garde sa pose quand il passe dans le miroir.
+    // Les objets restent sur le quai, derrière la bande de sécurité.
+    function poseQuai(a,s,type,z) {
+      var rang=a.style.variante+a.index+(s<0?1:0);
+      if(type==='bancOccupe')return (rang+(z<a.pos?1:0))%2 ? 6 : 0;
+      if(type==='attente')return (rang+(z<a.pos-20?1:0))%2 ? 5 : 3;
+      return 4;
+    }
+    function estAssis(pose){return pose===0 || pose===6;}
+    function gabarit(pose,tenue){
+      return estAssis(pose)?1:.94+.085*((pose+tenue)%3);
+    }
+    // Une seule petite texture par pose et tenue, créée à la demande.
     var portraits = [];
     function portrait(pose, tenue) {
       var i = pose*3+tenue;
@@ -3727,12 +3848,25 @@
       // Les 184 premières lignes contiennent la partie fixe. Garder la tête
       // ou l'avant-bras juste en dessous, sur la même petite image.
       t.width=96; t.height=244;
-      var g=t.getContext('2d'), assis=pose===0, parle=pose===1, lit=pose===4;
+      var g=t.getContext('2d'), assis=estAssis(pose), parle=pose===1, lit=pose===4;
+      var valise=pose===5, plan=pose===6, marcheur=pose===7;
+      var grisonnant=(pose===2 && tenue===0) || (plan && tenue===2);
       var peau=['#d99b74','#985f46','#efbe93'][tenue];
       var cheveux=['#422f2b','#241f29','#855138'][tenue];
       var veste=['#ad5140','#33776e','#c38a36','#44668c','#815471'][i%5];
       var clair=['#eb8b68','#63aea5','#f1bc64','#799bc0','#bd8cab'][i%5];
       var sac='#283748', ombre='rgba(12,21,35,.30)';
+      var teint=['#965338','#653d34','#b47856'][tenue];
+      var meche=['#795447','#55464a','#b47648'][tenue];
+      if(grisonnant){cheveux='#646264';meche='#c3bfb8';}
+      var bas=['#344b63','#544941','#38414c'][(tenue+pose)%3];
+      var foulard=['#f1bc72','#d2ded3','#b85b41','#8cc5be','#edc19b'][i%5];
+      function tissu(x1,x2,sombre,milieu,lumiere){
+        var mat=g.createLinearGradient(x1,0,x2,0);
+        mat.addColorStop(0,sombre);mat.addColorStop(.59,milieu);
+        mat.addColorStop(.86,lumiere);mat.addColorStop(1,milieu);
+        return mat;
+      }
       function forme(couleur, chemin) {
         g.fillStyle=couleur; g.fill(new Path2D(chemin));
       }
@@ -3740,48 +3874,94 @@
         g.strokeStyle=couleur; g.lineWidth=ep; g.stroke(new Path2D(chemin));
       }
       var pivotX=assis?3:parle?4:1, pivotY=assis?-102:parle?-103:-146;
+      // Pour la marche le pivot est à l'épaule, au-dessus de la manche.
+      var ancrage=marcheur?10:41;
+      if(marcheur){pivotX=-7;pivotY=-130;}
       function partieMobile() {
         g.save();
-        g.setTransform(1,0,0,1,32-pivotX,225-pivotY);
+        g.setTransform(1,0,0,1,32-pivotX,184+ancrage-pivotY);
       }
       g.translate(36,183);
       g.lineJoin=g.lineCap='round';
-      // Chaussures et pantalon, jambe éloignée plus sombre.
-      trait('#1b2635',15,assis?'M-3 -50 L27 -49 22 -7':'M-7 -84 L-10 -52 -13 -7');
-      trait('#151f2c',8,assis?'M19 -5 L32 -4':'M-17 -5 L-3 -4');
-      trait('#334358',17,assis?'M-6 -54 L35 -49 42 -8':'M6 -84 L10 -49 12 -8');
-      trait('#47596d',4,assis?'M2 -59 L39 -53 46 -11':'M12 -74 L16 -47 18 -13');
+      // Appuis distincts, avec des plis au genou et des ourlets.
+      var pantalon=tissu(-4,19,'#222e3d',bas,'#657182');
+      forme('#202a37',assis?'M-13 -60 L29 -57 Q37 -53 33 -43 L29 -9 H15 L17 -40 L-12 -40Z':
+        'M-17 -86 L1 -85 L-3 -50 L-6 -9 H-22 L-18 -49Z');
+      trait('#151f2c',7,assis?'M17 -5 L32 -4':'M-19 -5 L-3 -4');
+      forme(pantalon,assis?'M-18 -62 Q-25 -45 -7 -43 L28 -42 L35 -9 L49 -9 L44 -50 Q41 -59 32 -59 L5 -65Z':
+        'M-4 -87 H17 L19 -53 L17 -48 L21 -9 H4 L1 -47 L-3 -59Z');
+      trait('rgba(230,232,224,.29)',2,assis?'M1 -61 L35 -56 L42 -43 47 -14':'M14 -77 L16 -54 12 -46 M16 -41 L19 -15');
+      trait(ombre,3,assis?'M32 -46 L40 -51 M35 -41 L41 -43':'M3 -49 L14 -53 M5 -43 L12 -45');
       g.translate(assis?42:12,0);
-      forme('#18212f','M-9 -12 L5 -12 Q9 -7 16 -7 Q21 -6 19 -1 H-9Z');
-      trait('#9ba8b5',2,'M-8 -2 H18');
+      forme('#18212f','M-9 -12 L5 -12 Q9 -7 15 -7 Q19 -6 17 -1 H-9Z');
+      trait('#8694a0',2,'M-8 -2 H17 M4 -9 L1 -7');
+      trait('#eee7d9',2,'M-8 -2 H15');
       g.translate(assis?-42:-12,assis?32:0);
       if (assis) { g.translate(0,-85); g.rotate(.16); g.translate(0,85); }
+      var drap=tissu(-21,18,'#273445',veste,clair);
       // Le bras opposé, la veste et son revers.
       if (parle || assis) {
         trait(veste,12,assis?'M7 -127 L17 -104 26 -90':'M7 -127 L18 -103 36 -106');
         trait(peau,8,assis?'M26 -90 L31 -89':'M35 -106 L40 -108');
       }
-      forme(veste,'M-21 -81 Q-16 -96 -19 -122 Q-22 -144 -4 -145 Q17 -147 16 -123 L19 -82 Q-1 -77 -21 -81Z');
-      forme(ombre,'M-21 -81 L-17 -130 Q-6 -124 -3 -101 L14 -81Z');
-      trait(clair,2,'M8 -140 Q18 -115 15 -85');
-      trait(peau,12,'M0 -139 L1 -151');
+      var ourlet=assis?-85:valise?-68:-81;
+      forme(drap,'M-21 '+ourlet+' Q-16 -96 -19 -122 Q-22 -140 -6 -144 Q12 -148 17 -126 Q15 -109 20 '+ourlet+' Q1 '+(ourlet+5)+' -21 '+ourlet+'Z');
+      forme(ombre,'M-20 -84 L-17 -130 Q-6 -124 -3 -101 L14 -81Z');
+      trait(ombre,3,'M8 -136 Q14 -115 15 '+(ourlet-2));
+      trait(clair,1.7,'M10 -135 Q16 -114 17 '+(ourlet-3));
+      trait(ombre,2,'M-18 '+(ourlet-4)+' Q0 '+ourlet+' 18 '+(ourlet-4));
+      trait(clair,2,'M-12 -103 L-7 -94 M-16 -93 L-10 -90');
+      trait(teint,12,'M0 -139 L1 -151');
+      trait(peau,7,'M3 -139 L5 -151');
       // Inclinaison du regard vers le téléphone, le panneau ou l’interlocuteur.
-      if (!assis && !parle) partieMobile();
+      if (!assis && !parle && !marcheur) partieMobile();
       g.save(); g.translate(1,-158); g.rotate(assis?.39:lit?-.4:pose===2?-.08:.04);
-      forme(peau,'M-10 3 Q-15 -15 1 -15 Q12 -15 12 -5 L16 2 L12 3 Q12 14 6 13 L-2 10Z');
-      forme(cheveux,'M-7 11 Q-19 0 -12 -13 Q-5 -23 12 -16 L15 -10 Q10 -6 3 -8 L0 2 L-5 1Z');
-      if (tenue===1) forme(cheveux,'M-9 -8 C-27 -9 -21 -30 -8 -23 Q2 -19 -6 -10Z');
-      if (tenue===2) forme(cheveux,'M-13 -6 Q-15 13 -20 22 Q-12 26 0 20 L-4 -5Z');
-      trait(peau,5,'M-3 1 V3');
-      trait('#291f25',2,'M9 -2 h1');
-      if (lit || pose===2) trait(sac,1.6,'M-1 -3 H13 L12 1 H7 V-2');
+      // Profil en trois tons : tempe à l'ombre, pommette et nez éclairés.
+      forme(tissu(-9,14,teint,peau,['#edb68d','#c68e67','#fbd4ad'][tenue]),
+        'M-10 3 Q-15 -15 1 -15 Q12 -15 12 -6 L12 -3 L15.6 1.5 L12.4 2.4 L12 6 Q11.8 12 7 12 L1 10 L-5 7Z');
+      forme(teint,'M-5 1 Q1 9 10 10 Q7 14 -2 9Z');
+      forme(cheveux,'M-7 10 Q-18 2 -13 -11 Q-9 -20 1 -19 Q12 -19 14 -12 Q12 -7 3 -8 L0 2 L-5 1Z');
+      if(tenue===1){
+        forme(cheveux,'M-9 -8 C-27 -9 -21 -25 -11 -22 Q0 -21 -6 -10Z');
+        trait(meche,2,'M-18 -16 Q-15 -21 -10 -19 M-13 -9 Q-7 -16 3 -17');
+      }else if(tenue===2){
+        forme(cheveux,'M-12 -10 Q-13 13 -20 20 Q-10 25 -2 18 L-3 -8Z');
+        trait(meche,2,'M-10 -10 Q-8 9 -15 18 M-6 -6 L-8 13');
+      }else if(lit || valise){
+        forme('#263644','M-14 -7 Q-14 -23 2 -20 Q12 -19 13 -11 L20 -10 L20 -8 L4 -9Z');
+        trait('#75899a',2,'M-11 -13 Q-1 -16 12 -12');
+      }else{
+        forme(cheveux,'M-11 -11 Q-7 -23 3 -18 L8 -20 L15 -14 Q14 -9 6 -8Z');
+      }
+      trait(meche,1.6,'M-8 -11 Q-1 -16 8 -13');
+      trait(peau,5,'M-2 0 L-1 3');
+      trait(teint,1.4,'M-3 -1 L-1 2 M8 6 L11 5.6');
+      trait(cheveux,1.5,'M6 -5 L10 -5');
+      trait('#291f25',1.8,'M9 -2 h1');
+      if (lit || pose===2) trait(sac,1.4,'M-1 -3 H13 L12 1 H7 V-2');
+      if((parle && tenue===0) || (valise && tenue===1)){
+        forme(cheveux,'M-3 3 Q4 9 10 5 L12 6 Q12 15 6 14 Q-2 12 -3 3Z');
+        trait(meche,1.3,'M3 10 L7 12');
+      }
+      if(marcheur || (pose===3 && tenue===2)){
+        trait('#26313c',3,'M-12 -6 Q-9 -21 1 -18 L-2 -3');
+        trait('#24323f',9,'M-3 -3 V2');
+        trait('#9cabaf',4,'M-3 -3 V1');
+      }
       g.restore();
-      if (!assis && !parle) g.restore();
-      trait(clair,7,'M-12 -144 Q0 -139 11 -142');
-      if (lit || pose===3) {
+      if (!assis && !parle && !marcheur) g.restore();
+      trait(ombre,8,'M-13 -142 Q0 -136 11 -140');
+      trait(clair,5,'M-12 -144 Q0 -139 11 -142');
+      if(valise || pose===2 || plan){
+        forme(foulard,'M-12 -146 Q0 -143 12 -146 L15 -137 L19 -111 L11 -115 L8 -136 Q-1 -134 -13 -139Z');
+        trait('rgba(70,35,27,.28)',2,'M-10 -140 Q2 -137 12 -142 L15 -118');
+      }
+      if (lit || pose===3 || marcheur) {
         forme(sac,'M-18 -132 Q-34 -133 -33 -109 L-32 -88 Q-25 -85 -14 -89 L-12 -123Z');
         trait('#56697d',3,'M-29 -107 H-19 M-16 -132 Q5 -148 3 -110');
+        forme('#3b5167','M-32 -106 L-17 -104 L-17 -91 L-30 -92Z');
         trait('#d7a563',3,'M-30 -103 H-28');
+        trait('#8193a6',1.5,'M-29 -98 H-20');
       }
       if (assis || parle) {
         var manche=assis?'M-6 -130 L3 -102':'M-6 -130 L4 -103';
@@ -3790,16 +3970,46 @@
         trait(clair,3,'M-10 -131 L-11 -119');
         partieMobile();
       }
-      var bras=assis?'M3 -102 L28 -112':parle?'M4 -103 L30 -118':
+      if(marcheur){
+        partieMobile();
+        trait(peau,7,'M-2 -95 L0 -87');
+        trait(ombre,15,'M-7 -130 L-11 -110 -3 -95');
+        trait(veste,12,'M-7 -130 L-11 -110 -3 -95');
+        trait(clair,2,'M-5 -130 L-6 -112 -2 -102');
+        trait(clair,4,'M-9 -95 L-1 -99');
+        g.restore();
+        portraits[i]={image:t,x:pivotX,y:pivotY,ancrage:ancrage};
+        return portraits[i];
+      }
+      if(valise){
+        // Les deux roues touchent le sol. La poignée rejoint la main.
+        trait('#afb8b6',2,'M25 -41 V-88 H37 V-41');
+        trait('#283441',4,'M23 -89 H38');
+        forme(tissu(14,48,'#342b29','#92603d','#d5a071'),
+          'M15 -8 V-45 Q15 -51 21 -51 H41 Q47 -51 47 -45 V-8 Q47 -4 42 -4 H20 Q15 -4 15 -8Z');
+        trait('#513c32',2,'M22 -45 V-11 M30 -45 V-11 M38 -45 V-11');
+        trait('#dcc4a1',2,'M23 -44 V-12 M31 -44 V-12');
+        trait('#17202d',5,'M20 -5 V-3 M41 -5 V-3');
+      }
+      var bras=valise?'M-7 -129 L0 -104 21 -90':assis?'M3 -102 L28 -112':parle?'M4 -103 L30 -118':
         pose===2?'M-6 -130 L-11 -105 14 -100':'M-6 -130 L-9 -109 7 -90';
-      if (assis) {
+      if(plan){
+        forme('#d5cdb7','M20 -132 L35 -128 L51 -131 L46 -107 L32 -104 L16 -109Z');
+        forme('#fff4d7','M20 -132 L35 -128 L32 -104 L16 -109Z');
+        trait('#516c7b',1.7,'M21 -121 L27 -118 L40 -123 L46 -119 M37 -125 L34 -111');
+        trait('#9e593c',2,'M23 -115 L31 -113 L42 -117');
+      }else if (assis) {
         forme('#172431','M30 -106 L37 -130 L48 -129 L40 -105Z');
         forme('#add9df','M33 -111 L38 -128 L45 -127 L39 -110Z');
       }
-      trait(peau,8,assis?'M27 -112 L34 -114':parle?'M29 -118 L39 -120':pose===2?'M12 -100 L20 -101':'M7 -90 L12 -87');
+      trait(peau,8,valise?'M20 -90 L28 -89':assis?'M27 -112 L34 -114':parle?'M29 -118 L39 -120':pose===2?'M12 -100 L20 -101':'M7 -90 L12 -87');
       if (parle) trait(peau,4,'M33 -119 L35 -125');
       trait(ombre,16,bras);
       trait(veste,13,bras);
+      trait('rgba(245,238,216,.27)',2,bras);
+      if(valise)trait(clair,4,'M16 -89 L21 -96');
+      if(parle)trait(clair,4,'M25 -120 L29 -112');
+      if(assis)trait(clair,4,'M23 -115 L26 -107');
       if (assis || parle) g.restore();
       else trait(clair,3,'M-10 -131 L-11 -119');
       // Placer le coude sur la veste inclinée de la personne assise.
@@ -3820,7 +4030,9 @@
       { cycle:6.7, debut:0,   duree:1.8, angle:.36 },  // main
       { cycle:6.7, debut:1.6, duree:1.4, angle:.24 },  // acquiescement
       { cycle:9.1, debut:3.2, duree:2.8, angle:-.20 }, // regard vers la voie
-      { cycle:8.6, debut:4.3, duree:3.1, angle:.38 }   // quitter le panneau des yeux
+      { cycle:8.6, debut:4.3, duree:3.1, angle:.38 },  // quitter le panneau des yeux
+      { cycle:9.6, debut:1.9, duree:2.9, angle:-.16 }, // voyageur à la valise
+      { cycle:8.1, debut:2.7, duree:3.4, angle:-.13 }  // consulter le plan
     ];
 
     // Une marche courte dans un espace libre, puis arrêt près des escaliers.
@@ -3832,11 +4044,14 @@
       var phase=pas*5.45, mouv=Math.min(1,Math.min(p,1-p)*9);
       var amplitude=mouv*Math.sin(phase), pieds=.20*amplitude;
       X+=s*p*(proche ? .91:.83);
-      var sens=proche?-s:s;
-      ombreAuSol(c,X-.2,X+.2,z,z+.09,s);
+      // Le trajet se termine côté escalier. Les pieds et le regard
+      // se dirigent vers le même côté du quai.
+      var sens=s;
+      ombreVoyageur(c,X,s,z,false);
+      ombreAuSol(c,X-s*.2,X+s*.2,z,z+.09,s);
       surQuai(c,X,z);c.scale(sens,1);
       if(z>30)c.globalAlpha*=borne((37-z)/7,0,1);
-      var pers=portrait(3,tenue);
+      var pers=portrait(7,tenue);
       var dy=2*mouv*Math.cos(2*phase);
       for(var j=-1;j<=1;j+=2){
         var pied=j*(7+pieds*100), levee=Math.max(0,j*Math.cos(phase))*mouv;
@@ -3847,23 +4062,45 @@
       }
       c.translate(0,dy);
       c.drawImage(pers.image,0,0,96,105,-36,-183,96,105);
-      c.drawImage(pers.image,0,184,96,60,pers.x-32,pers.y-41,96,60);
+      c.translate(pers.x,pers.y);
+      c.rotate(.42*amplitude);
+      c.drawImage(pers.image,0,184,96,60,-32,-pers.ancrage,96,60);
       c.restore();
     }
 
-    function angleVoyageur(pose,s,d) {
+    function angleVoyageur(pose,s,d,gare) {
       if (d>=27 || v>=9 || Reglages.mouvementReduit()) return 0;
       var geste=gestes[pose];
-      var depart=aVue.index*1.73+(s<0?1.05:0);
+      var depart=gare.index*1.73+(s<0?1.05:0);
       var t=((horlogeImage+depart+geste.cycle-geste.debut)%geste.cycle)/geste.duree;
-      if (t>=1) return 0;
+      t=Math.min(t,1);
       // Départ et retour en douceur, avec un court temps de maintien.
       var p=Math.min(1,Math.min(t,1-t)*2.5);
       // Regard vers la rame et téléphone abaissé durant la desserte.
       var arrivee=s>0?borne((25-d)/10,0,1)*borne((8-v)/5,0,1):0;
-      var reaction=pose===0 ? .67*ouverturePortes():pose===4 ? .44:pose===3?-.17:0;
+      var reaction=pose===0 ? .48*ouverturePortes():pose===4 ? .34:pose===3||pose===5 ? -.12:0;
       var gesteLibre=geste.angle*p*p*(3-2*p)*Math.min(1,(27-d)/9,(9-v)/5);
       return reaction?gesteLibre*(1-arrivee)+reaction*arrivee:gesteLibre;
+    }
+
+    // Une ombre douce en retrait du bord de quai, projetée sur les
+    // dalles. Même image que sous les pieds, sans filtre de flou.
+    function ombreVoyageur(c,X,s,d,assis){
+      var e=f/d;
+      if(d>=23 || e<17)return;
+      var u=px(X,d);
+      if(u+e<0 || u-e>L)return;
+      var ombre=tache('contact','rgba(11,23,37,.56)','rgba(11,23,37,0)');
+      c.save();
+      c.globalAlpha*=.54*borne((23-d)/6,0,1);
+      c.translate(u,py(HQ,d));
+      c.transform(s*e,0,X*e/d,(OEIL-HQ)*e/d,0,0);
+      c.drawImage(ombre,-.26,-.33,assis ? .84:1.04,.98);
+      c.restore();
+      if(assis){
+        var y=py(HQ+.45,d);
+        c.drawImage(ombre,u-e*.32,y-e*.06,e*.64,e*.12);
+      }
     }
 
     function voyageur(c,X,s,d,pose,tenue,retourne) {
@@ -3872,14 +4109,15 @@
       var sens=pose===1 || retourne ? s : -s;
       if (d>33) { c.save(); c.globalAlpha*=(37-d)/4; }
       // Ombre de contact intégrée au sol, les pieds restent derrière la bande.
-      var pied=X+(pose===0?sens*.32:0);
+      var pied=X+(estAssis(pose)?sens*.32:0);
+      ombreVoyageur(c,X,s,d,estAssis(pose));
       ombreAuSol(c,pied-s*.17,pied+s*.17,d,d+.08,s);
       surQuai(c,X,d);
-      c.scale(sens,pose===0?1:1+(tenue-1)*.045);
+      c.scale(sens*gabarit(pose,tenue),estAssis(pose)?1:1+(tenue-1)*.045);
       var p=portrait(pose,tenue);
       c.drawImage(p.image,0,0,96,184,-36,-183,96,184);
       c.translate(p.x,p.y);
-      var angle=p.inclinaison+angleVoyageur(pose,s,d);
+      var angle=p.inclinaison+angleVoyageur(pose,s,d,aVue);
       if (angle) c.rotate(angle);
       c.drawImage(p.image,0,184,96,60,-32,-41,96,60);
       c.restore();
@@ -4188,6 +4426,16 @@
              gris(160, 128, 87, lb));
         face(c, [[Xa, Ys - 0.08, z1], [Xa, Ys, z1],
                  [Xa, Ys, z2], [Xa, Ys - 0.08, z2]], gris(94, 77, 58, lb));
+        if(db<21 && f/db>22){
+          // Lames du siège et reflet sur le haut du dossier.
+          quadFlanc(c,Xb,Ys+.105,Ys+.13,z1,z2,'rgba(48,34,26,.42)');
+          quadFlanc(c,Xb,Ys+.40,Ys+.425,z1,z2,'rgba(48,34,26,.45)');
+          quadFlanc(c,Xa,Ys-.025,Ys,z1,z2,'rgba(255,215,155,.53)');
+          for(var lame=1;lame<3;lame++){
+            var xc=Xa+s*lame*.205;
+            face(c,[[xc,Ys,z1],[xc+s*.026,Ys,z1],[xc+s*.026,Ys,z2],[xc,Ys,z2]],'rgba(47,32,25,.5)');
+          }
+        }
         /* le bout : la tranche de l'assise et celle du dossier */
         face(c, [[Xa, Ys - 0.08, z1], [Xb, Ys - 0.08, z1],
                  [Xb, Ys, z1], [Xa, Ys, z1]], gris(158, 132, 100, lb));
@@ -4217,7 +4465,7 @@
           case 'banc':
             dessinerBanc(c,distance);
             if (publicVisible && mb.type==='bancOccupe' && distance+1 < 37) {
-              voyageur(c,Xmur-s*.77,s,distance+1,0,tenue);
+              voyageur(c,Xmur-s*.77,s,distance+1,poseQuai(a,s,mb.type,mb.z),tenue);
             }
             break;
           case 'liaison': liaison(c,a,bord+s*1.78,distance,s);break;
@@ -4248,7 +4496,10 @@
               voyageur(c,bord+s*2.52,s,distance,2,(tenue+1)%3);
             } else {
               var lit=mb.type!=='attente', proche=mb.type==='panneauProche';
-              voyageur(c,bord+s*(proche?1.06:lit?2.45:1.13),s,distance,lit?4:3,tenue,proche);
+              var pose=poseQuai(a,s,mb.type,mb.z);
+              var recul=proche?1.06:lit?2.45:pose===5?1.43:1.13;
+              if(pose===5)ombreAuSol(c,bord+s*.95,bord+s*1.28,distance,distance+.15,s);
+              voyageur(c,bord+s*recul,s,distance,pose,tenue,proche);
             }
             break;
           default:
@@ -4342,6 +4593,11 @@
        qu'on en voit en vrai. */
     // Le nez est dans un seul plan. Dessin en mètres à partir du rail,
     // avec un seul changement de repère pour toutes les pièces de façade.
+    // Le quai opposé et la girouette indiquent la même destination.
+    function terminusRetour(ligne) {
+      return ligne.stations[iDepart < iDestination ? 0 : ligne.stations.length-1];
+    }
+
     function nezRame(c, axe, d, lv, liv) {
       var e = f / d, l = Math.max(0.26, lv);
       c.save();
@@ -4383,13 +4639,33 @@
         c.scale(0.01,0.01);
         c.textAlign = 'center';
         c.textBaseline = 'middle';
-        c.font = 'bold 19px sans-serif';
+        var ligne=Reseau.ligne(ligneIdx);
         c.fillStyle = '#ffce80';
-        c.fillText(Reseau.ligne(ligneIdx).lettre,0,-269);
+        if(e>44){
+          c.fillStyle='#080d11';c.fillRect(-94,-281,188,23);
+          c.fillStyle='#ffcf83';c.font='bold 17px sans-serif';
+          c.fillText(ligne.lettre,-80,-269,21);
+          c.fillText(terminusRetour(ligne),12,-269,150);
+        }else{
+          c.font='bold 19px sans-serif';
+          c.fillText(ligne.lettre,0,-269);
+        }
         c.font = 'bold 13px sans-serif';
         c.fillStyle = '#ecf1f3';
         c.fillText(croise.numero,0,-129,78);
         c.restore();
+        if(e>30){
+          // Console, appuie-tête et reflet du plafonnier dans la cabine.
+          piece(-.91,2.19,.41,.42,.09,'#23292b');
+          piece(-.86,2.26,.31,.16,.05,'#2d3233');
+          piece(-.99,1.88,1.98,.17,.04,'#11191e');
+          piece(-.87,1.95,.49,.09,.03,'#192328');
+          piece(-.83,1.935,.25,.034,0,'#93968d');
+          piece(-.91,2.52,1.82,.024,0,'rgba(249,249,241,.27)');
+          piece(-1.04,1.66,2.08,.025,0,'#465055');
+          piece(-.38,1.03,.76,.26,.04,'#263039');
+          for(var h=0;h<3;h++)piece(-.34,.99-h*.073,.68,.038,0,'#0b1116');
+        }
         piece(-0.035,2.58,0.07,0.9,0,'#101c28');
         piece(-0.27,0.62,0.54,0.33,0.06,'#080e16');
         piece(-0.17,0.54,0.34,0.16,0.03,gris(106,122,134,l));
@@ -4409,6 +4685,11 @@
           piece(0.62,1.06,0.48,0.28,0.14,'#59677a');
           piece(0.65,1.04,0.42,0.24,0.12,'#121f2b');
           piece(0.44,0.61,0.58,0.055,0.02,'#35424e');
+          if(e>30){
+            piece(.32,.54,.27,.12,.028,'#202a34');
+            piece(.36,.51,.19,.04,0,'#64707a');
+            piece(1.11,1.36,.1,.036,0,'#e1e3dc');
+          }
           c.restore();
         }
       }
@@ -4437,17 +4718,36 @@
       if (b<=PRES || a>=22) return;
       var pres=Math.max(a,PRES), gauche=px(X,pres), droite=px(X,b);
       if (droite<0 || gauche>L || droite-gauche<6) return;
-      var centre=(a+b)*.5, barre=a+(b-a)*.22;
-      quadFlanc(c,X,1.66,1.91,a+.13,b-.13,'#6b6d6b');
-      quadFlanc(c,X,1.89,1.92,a+.13,b-.13,'#969895');
-      quadFlanc(c,X,1.75,2.38,barre,barre+.048,'#575b5b');
-      if (!publicVisible || rang%4===0 || droite-gauche<12) return;
-      var z=(rang%2?centre+.29*(b-a):centre-.18*(b-a));
-      if (z<PRES) return;
-      // Découpe aux quatre coins du vitrage, avant la pose des montants.
+      var centre=(a+b)*.5;
+      var z=centre+(rang%2 ? .29:-.18)*(b-a);
+      var silhouette=publicVisible && rang%4!==0 && droite-gauche>=12 && z>=PRES;
+      if(!silhouette && (droite-gauche<=15 || pres>=15)){
+        quadFlanc(c,X,1.66,1.91,pres,b,'#6b6d6b');
+        return;
+      }
+      // Mobilier derrière la vitre, décalé par rapport aux montants.
+      // Une découpe commune limite la parallaxe au verre, même en courbe.
       c.save(); c.beginPath();
       c.moveTo(gauche,py(1.63,pres)); c.lineTo(gauche,py(2.42,pres));
       c.lineTo(droite,py(2.42,b)); c.lineTo(droite,py(1.63,b)); c.clip();
+      quadFlanc(c,X,1.66,1.91,pres,b,'#6b6d6b');
+      quadFlanc(c,X,1.89,1.92,pres,b,'#969895');
+      if(droite-gauche>15 && pres<15){
+        var opacite=c.globalAlpha;
+        c.globalAlpha*=borne(Math.min((droite-gauche-15)/16,(15-pres)/4),0,1);
+        var fond=X-.36, fin=b*1.25, barre=centre+.11*(b-a);
+        quadFlanc(c,fond,1.95,2.31,pres,fin,'#858984');
+        quadFlanc(c,fond,2.02,2.26,pres,fin,'#474e4e');
+        quadFlanc(c,fond,2.26,2.29,pres,fin,'#c7c7bc');
+        quadFlanc(c,fond,1.93,2.32,barre,barre+.13,'#cfcfc3');
+        quadFlanc(c,fond,1.89,1.96,pres,fin,'#acaea5');
+        quadFlanc(c,X-.1,1.68,2.41,barre-.05,barre+.03,'#595d5b');
+        quadFlanc(c,X-.1,1.68,2.41,barre,barre+.023,'#e9e9df');
+        quadFlanc(c,X,2.35,2.42,pres,b,'#a8a99e');
+        c.globalAlpha=opacite;
+      }
+      if(!silhouette){c.restore();return;}
+      c.globalAlpha*=borne((droite-gauche-12)/9,0,1);
       var e=f/z, assis=rang%3!==0,hauteur=assis?2.03:2.33;
       c.translate(px(X,z),py(hauteur,z));
       c.scale(e*Math.min(1,Math.abs(X)/z+.23),e);
@@ -4455,9 +4755,13 @@
         c.fillStyle='#626566';c.fillRect(-.34,.1,.49,.37);
         c.fillStyle='#858784';c.fillRect(-.34,.1,.49,.04);
       }
-      c.fillStyle=rang%2?'#555754':'#444745';
+      c.fillStyle=rang%2?'#404441':'#353a39';
       c.beginPath(); c.ellipse(0,0,.118,.145,0,0,Math.PI*2); c.fill();
       c.fillRect(-.06,.08,.12,.12);
+      if(!assis){
+        c.fillStyle='#242b2a';c.beginPath();c.ellipse(-.014,-.06,.121,.094,0,0,Math.PI*2);c.fill();
+        c.fillStyle='#3b4141';
+      }
       if(assis){
         c.beginPath();c.moveTo(.04,-.065);c.lineTo(.158,.021);c.lineTo(.049,.043);c.fill();
         c.fillStyle='#383d3e';c.beginPath();c.ellipse(-.023,-.071,.115,.09,0,0,Math.PI*2);c.fill();
@@ -4564,13 +4868,26 @@
         /* le bas de caisse, plus sombre : il porte l'ombre du bogie */
         quadFlanc(c, Xf, BAS_RAME, BAS_RAME + 0.30, d0, d1, gris(46, 50, 57, lv));
 
-        /* Les bogies, deux par voiture, au quart et aux trois quarts.
-           Deux rectangles noirs sous la caisse, et la rame cesse de
-           flotter : jusqu'ici elle glissait, posée sur rien. */
+        // Les boîtes d'essieu restent en retrait du bas de caisse.
+        // On ne distingue les deux roues que sur la voiture proche.
         for (var ig = 0; ig < 2; ig++) {
           var zg = z0 + (0.21 + ig * 0.58) * LONG_VOITURE;
-          quadFlanc(c, Xf - 0.1, 0.18, BAS_RAME + 0.04, zg - x, zg - x + 2.6,
-                    gris(22, 25, 31, lv));
+          var db=zg-x;
+          quadFlanc(c, Xf-.1, .21, BAS_RAME+.04, db, db+2.6,gris(22,25,31,lv));
+          if(detail && db<14 && db+2.6>PRES){
+            quadFlanc(c,Xf-.12,.31,.39,db+.14,db+2.46,'#3c444b');
+            for(var roue=0;roue<2;roue++){
+              var dw=db+.48+roue*1.64;
+              if(dw<PRES)continue;
+              var uw=px(Xf-.18,dw),tw=f/dw;
+              if(uw<-.32*tw || uw>L || tw<18)continue;
+              var rw=Math.max(1,.22*tw*Math.min(.82,2/dw));
+              var yw=py(.31,dw);
+              c.fillStyle='#0c131b';c.beginPath();c.ellipse(uw,yw,rw,.155*tw,0,0,Math.PI*2);c.fill();
+              c.fillStyle='#535b62';c.beginPath();c.ellipse(uw,yw,rw*.61,.088*tw,0,0,Math.PI*2);c.fill();
+              c.fillStyle='#212a31';c.fillRect(uw-.36*rw,yw-.045*tw,.72*rw,.09*tw);
+            }
+          }
         }
 
         /* Quatre baies, puis trois portes — chacune dans son encadrement.
@@ -4660,6 +4977,12 @@
           quadFlanc(c, Xf, 1.08, 1.52, zc - dp - 0.05, zc - dp, gris(52, 57, 66, lv));
           quadFlanc(c, Xf, 1.08, 1.52, zc + dp, zc + dp + 0.05, gris(52, 57, 66, lv));
           quadFlanc(c, Xf, 1.08, 1.52, zc - 0.015, zc + 0.015, gris(44, 48, 56, lv));
+          if(detail && zc<10 && zc>PRES){
+            quadFlanc(c,Xf,.84,1.47,zc-.064,zc-.024,'rgba(254,253,241,.55)');
+            quadFlanc(c,Xf,1.18,1.39,zc+.06,zc+.16,'#3b454d');
+            quadFlanc(c,Xf,1.21,1.37,zc+.09,zc+.13,'#afb4ae');
+            quadFlanc(c,Xf,2.45,2.49,zc-dp,zc+dp,'#b4b4aa');
+          }
         }
 
         // Le flanc de la voiture suivante se dessine devant le bord du
@@ -4724,12 +5047,14 @@
       var feux = [[axe - 0.86, 0.92], [axe + 0.86, 0.92], [axe, 2.92]];
       for (var i = 0; i < 3; i++) {
         var sx = px(feux[i][0], d), sy = py(feux[i][1], d);
-        var g = c.createRadialGradient(sx, sy, 0, sx, sy, r * 4.5);
+        // La veilleuse haute ne doit pas teinter la destination ni le verre.
+        var diffusion=i===2?1.52:4.5;
+        var g = c.createRadialGradient(sx, sy, 0, sx, sy, r * diffusion);
         g.addColorStop(0, 'rgba(' + t.halo + ',' + a + ')');
         g.addColorStop(0.3, 'rgba(' + t.halo + ',' + (a * 0.46) + ')');
         g.addColorStop(1, 'rgba(' + t.halo + ',0)');
         c.fillStyle = g;
-        c.beginPath(); c.arc(sx, sy, r * 4.5, 0, 6.2832); c.fill();
+        c.beginPath(); c.arc(sx, sy, r * diffusion, 0, 6.2832); c.fill();
         c.fillStyle = t.feu;
         c.beginPath(); c.arc(sx, sy, i === 2 ? r*0.68 : r, 0, 6.2832); c.fill();
         if (!reduit && r > 2.5) {
@@ -5083,6 +5408,7 @@
             if (p % PAS_PK === 0) p += 10;
             if (Math.abs(z-p)<3 || Math.abs(z-pres)<3 || Math.abs(z-loin)<3) continue;
           }
+          if(d<12 && lampe.cote>0)lampe.passee=true;
           if(lampe.cote>0)repereTunnel(c,z,d,dessinerLampe,lampe);
           else dessinerLampe(c,lampe,d);
         } else if (z === signal) {
@@ -5381,6 +5707,26 @@
 
        En station, il faiblit : la lumière ne vient plus de nous, elle
        vient du quai, et un quai éclairé ne se vignette pas. */
+    // La forme des faisceaux ne change qu'à la rotation de l'écran
+    // ou au redimensionnement. Seule leur intensité varie en trajet.
+    var faisceauxVitre=null;
+    function faisceauxCabine(c){
+      if(faisceauxVitre && faisceauxVitre.w===L && faisceauxVitre.h===H)return faisceauxVitre;
+      var by=cy+H*.05,fy=cy+H*.12;
+      var bord=c.createRadialGradient(cx,by,H*.30,cx,by,Math.max(L,H)*.80);
+      bord.addColorStop(0,'rgba(0,0,0,0)');
+      bord.addColorStop(.62,'rgba(0,0,0,.26)');
+      bord.addColorStop(1,'#000');
+      var haut=c.createLinearGradient(0,0,0,H*.40);
+      haut.addColorStop(0,'#000');haut.addColorStop(1,'rgba(0,0,0,0)');
+      var chaud=c.createRadialGradient(cx,fy,0,cx,fy,H*.38);
+      chaud.addColorStop(0,'#ffeaca');
+      chaud.addColorStop(.55,'rgba(255,234,202,.34)');
+      chaud.addColorStop(1,'rgba(255,234,202,0)');
+      faisceauxVitre={w:L,h:H,bord:bord,haut:haut,chaud:chaud};
+      return faisceauxVitre;
+    }
+
     function lumiereDeLImage(c) {
       // Garder brièvement la lumière du quai à la sortie, avec les mêmes
       // dégradés que le faisceau des phares.
@@ -5393,23 +5739,18 @@
          mangeait les parois jusqu'à les rendre indistinctes — or ce
          qu'on cherche ici n'est pas d'assombrir, c'est de DONNER UNE
          FORME à ce qui était également éclairé partout. */
-      var by = cy + H * 0.05;
-      var g = c.createRadialGradient(cx, by, H * 0.30, cx, by, Math.max(L, H) * 0.80);
-      g.addColorStop(0, 'rgba(0,0,0,0)');
-      g.addColorStop(0.62, 'rgba(0,0,0,' + (force * 0.26).toFixed(3) + ')');
-      g.addColorStop(1, 'rgba(0,0,0,' + force.toFixed(3) + ')');
-      c.fillStyle = g;
-      c.fillRect(0, 0, L, H);
+      var effets=faisceauxCabine(c);
+      c.save();
+      c.globalAlpha=force;
+      c.fillStyle=effets.bord;
+      c.fillRect(0,0,L,H);
 
       /* Et la voûte juste au-dessus de nous reste noire : un phare
          éclaire devant, pas au plafond. C'est le détail qui donne au
          tube son couvercle. */
-      var haut = H * 0.40;
-      var vg = c.createLinearGradient(0, 0, 0, haut);
-      vg.addColorStop(0, 'rgba(0,0,0,' + (0.26 * (1 - 0.65 * station)).toFixed(3) + ')');
-      vg.addColorStop(1, 'rgba(0,0,0,0)');
-      c.fillStyle = vg;
-      c.fillRect(0, 0, L, haut);
+      c.globalAlpha=.26*(1-.65*station);
+      c.fillStyle=effets.haut;
+      c.fillRect(0,0,L,H*.40);
 
       /* Assombrir les bords suffit à donner la FORME du faisceau, mais
          pas sa présence : à force de ne retirer que de la lumière,
@@ -5428,17 +5769,12 @@
            fond du tunnel : un faisceau qui porte à quatre-vingts mètres
            et qui éclaire l'horizon, on voit tout de suite que c'est
            faux, même sans savoir dire quoi. */
-        var fy = cy + H * 0.12;
-        var chaud = c.createRadialGradient(cx, fy, 0, cx, fy, H * 0.38);
-        var k = (0.052 + 0.016 * phares) * (1 - station);
-        chaud.addColorStop(0, 'rgba(255,234,202,' + k.toFixed(3) + ')');
-        chaud.addColorStop(0.55, 'rgba(255,234,202,' + (k * 0.34).toFixed(3) + ')');
-        chaud.addColorStop(1, 'rgba(255,234,202,0)');
-        c.globalCompositeOperation = 'lighter';
-        c.fillStyle = chaud;
-        c.fillRect(0, 0, L, H);
-        c.globalCompositeOperation = 'source-over';
+        c.globalAlpha=(.052+.016*phares)*(1-station);
+        c.globalCompositeOperation='lighter';
+        c.fillStyle=effets.chaud;
+        c.fillRect(cx-H*.38,cy-H*.26,H*.76,H*.76);
       }
+      c.restore();
     }
 
     /* ---- Le tremblement de caisse ----
@@ -5505,8 +5841,16 @@
       c.moveTo(-1.85,-1.18); c.lineTo(-6.9,-1.56);
       c.strokeStyle = '#080f18'; c.lineWidth = 0.29; c.stroke();
       c.strokeStyle = '#485563'; c.lineWidth = 0.082; c.stroke();
+      // Attache articulée sur le bras et lèvre de caoutchouc du balai.
+      c.beginPath();c.moveTo(-2.01,-1.06);c.lineTo(-4.15,-1.23);
+      c.lineTo(-4.62,-1.43);c.moveTo(-3.52,-1.18);c.lineTo(-2.97,-1.05);
+      c.lineWidth=.11;c.strokeStyle='#151f29';c.stroke();
+      c.fillStyle='#74828a';c.fillRect(-4.36,-1.45,.19,.16);
       c.beginPath(); c.arc(0,0,0.44,0,Math.PI*2);
-      c.fillStyle = '#0a1119'; c.fill(); c.stroke();
+      c.fillStyle = '#0a1119'; c.fill();c.strokeStyle='#485563';c.stroke();
+      c.beginPath();c.arc(0,0,.18,0,Math.PI*2);
+      c.fillStyle='#687681';c.fill();
+      c.fillStyle='#1b2633';c.fillRect(-.12,-.03,.24,.06);
       c.restore();
 
       // Reflet mat du bandeau lumineux, bord haut de la vitre uniquement.
@@ -5547,7 +5891,7 @@
 
     // Vue arrière indépendante du statut d'arrêt. Le quai reste visible
     // tant que l'arrière de la rame n'en est pas sorti.
-    var miroir=null, etatMiroir={};
+    var miroir=null, etatMiroir={}, refletMiroir=null;
     function retroviseur(c) {
       var r=Reglages.courant();
       if (!r.retroviseur) return;
@@ -5567,8 +5911,11 @@
       // En mouvement réduit, deux décors fixes, sans défilement dans la vitre.
       var position=reduit?(a && x<=a.pos+MARGE_NEZ?a.pos:0):x;
       if(reduit && a && x>a.pos+MARGE_NEZ)a=null;
+      // À l'arrêt, les gestes lents ne demandent que dix mises à jour
+      // par seconde dans la petite vitre. Pas de rafraîchissement à vide.
+      var gestesQuai=!reduit && !v && a && r.voyageurs && horlogeImage-m.t>=.1;
       var mobile=m.position!==position && (horlogeImage-m.t>=1/24 || !v || horlogeImage<m.t);
-      if (mobile || m.a!==a || m.phase!==phase || m.voy!==r.voyageurs || m.portes!==portes || m.reduit!==reduit) {
+      if (mobile || gestesQuai || m.a!==a || m.phase!==phase || m.voy!==r.voyageurs || m.portes!==portes || m.reduit!==reduit) {
         m.a=a;m.phase=phase;m.voy=r.voyageurs;m.portes=portes;m.reduit=reduit;
         m.position=position;m.t=horlogeImage;
         vueArriere(miroir.getContext('2d'),a,phase/(reduit?1:24),r.voyageurs,position);
@@ -5582,16 +5929,19 @@
       function rectangle(col,x,y,w,h){g.fillStyle=col;g.fillRect(x,y,w,h);}
       function personne(pose,tenue,X,sens){
         var pers=portrait(pose,tenue);
-        g.save();g.translate(X,0);g.scale(sens,1);
+        g.save();g.translate(X,0);g.scale(sens*gabarit(pose,tenue),estAssis(pose)?1:1+(tenue-1)*.045);
         g.drawImage(pers.image,0,0,96,184,-36,-183,96,184);
-        g.translate(pers.x,pers.y);g.rotate(pers.inclinaison);
-        g.drawImage(pers.image,0,184,96,60,-32,-41,96,60);
+        g.translate(pers.x,pers.y);
+        if(pose!==7)g.rotate(pers.inclinaison+angleVoyageur(pose,1,d,a));
+        g.drawImage(pers.image,0,184,96,60,-32,-(pers.ancrage||41),96,60);
         g.restore();
       }
       var meubles=a.droite;
       for(var i=meubles.length-1;i>=0;i--){
         var obj=meubles[i],type=obj.type;
         var d=position-obj.z;
+        // La marche est terminée lorsque la cabine a dépassé le voyageur.
+        if(type==='marche')d+=obj.z>a.pos?2.15:-2.15;
         if(d<1.6 || d>55)continue;
         var lat;
         switch(type){
@@ -5599,9 +5949,12 @@
           case 'pilier':lat=3.34;break;
           case 'bac':case 'boissons':case 'plan':case 'tickets':case 'appel':lat=3.54;break;
           case 'afficheur':lat=1.6;break;
+          case 'marche':
+            if(!voyageurs||d>37||Reglages.mouvementReduit())continue;
+            lat=obj.z>a.pos?3.26:3.18;break;
           case 'panneau':case 'panneauProche':case 'duo':case 'attente':
             if(!voyageurs||d>37)continue;
-            lat=type==='panneau'?2.36:type==='duo'?1.26:.77;break;
+            lat=type==='panneau'?2.36:type==='duo'?1.26:poseQuai(a,1,type,obj.z)===5?1.07:.77;break;
           default:continue;
         }
         var e=398/d,u=269+lat*e,sol=91+1.54*e;
@@ -5610,6 +5963,10 @@
         g.save();g.translate(u,sol);g.scale(e/100,e/100);
         g.globalAlpha*=borne(Math.min((d-1.6)/1.8,(55-d)/10),0,1);
         if(type!=='afficheur'){
+          if(type==='duo'||type==='attente'||type==='marche'||type==='panneau'||type==='panneauProche'){
+            g.globalAlpha*=borne((37-d)/4,0,1);
+            g.drawImage(tache('contact','rgba(11,23,37,.56)','rgba(11,23,37,0)'),-37,-10,type==='duo'?205:110,18);
+          }
           g.fillStyle='rgba(20,30,40,.35)';g.beginPath();g.ellipse(0,0,49,7,0,0,Math.PI*2);g.fill();
         }
         switch(type){
@@ -5617,6 +5974,7 @@
             rectangle('#4a5a64',-25,-280,52,280);
             rectangle('#d1d1c5',-15,-278,40,265);
             rectangle(a.style.teinte,-25,-184,52,82);
+            if(e>17)embleme(g,a.style,0,-143,17);
             rectangle('#253748',-26,-22,54,22);
             break;
           case 'banc':case 'bancOccupe':
@@ -5624,7 +5982,11 @@
             rectangle('#694936',20,-103,34,62);
             rectangle('#cf9d68',26,-101,28,21);rectangle('#b78756',26,-74,28,19);
             rectangle('#714732',-48,-46,103,10);rectangle('#d4a675',-48,-55,103,11);
-            if(type==='bancOccupe' && voyageurs && d<37)personne(0,tenue,-4,-1);
+            if(type==='bancOccupe' && voyageurs && d<37){
+              g.globalAlpha*=borne((37-d)/4,0,1);
+              g.drawImage(tache('contact','rgba(11,23,37,.56)','rgba(11,23,37,0)'),-36,-59,65,13);
+              personne(poseQuai(a,1,type,obj.z),tenue,-4,-1);
+            }
             break;
           case 'afficheur':
             g.translate(0,-29);
@@ -5636,9 +5998,10 @@
             rectangle('#ecf3f5',-64,-242,139,8);
             rectangle('#f0b858',34,-219,61,9);
             break;
+          case 'marche':personne(7,tenue,0,1);break;
           case 'duo':personne(1,tenue,0,1);personne(2,(tenue+1)%3,112,-1);break;
-          case 'attente':personne(3,tenue,0,-1);break;
-          case 'panneau':case 'panneauProche':personne(4,tenue,0,-1);break;
+          case 'attente':personne(poseQuai(a,1,type,obj.z),tenue,0,-1);break;
+          case 'panneau':case 'panneauProche':personne(4,tenue,0,type==='panneauProche'?1:-1);break;
           default:
             var image=imageMobilier(type,a.style);
             rectangle('#394b5a',-image.width*.55,-image.height,image.width*.25,image.height);
@@ -5709,13 +6072,19 @@
           pan('#101923',461,y,461,y+19);
           pan('#72818b',461,y,461,y+4);
         }
-        for(var d=position%6;d<LONG_RAME;d+=6){
+        for(var d=position%8;d<LONG_RAME;d+=8){
           var k=4.5/Math.max(.7,d);
           rect('#1a2631',269+41*k,91+5*k,6*k,32*k);
           rect('#78858a',269+41*k,91+5*k,2*k,32*k);
         }
-        for(var d=(position+6)%(2*LAMPE_ECART_M);d<LONG_RAME;d+=2*LAMPE_ECART_M){
-          var k=4.5/Math.max(.7,d),u=269+46*k,y=91-39*k;
+        // Seules les appliques du côté du miroir déjà croisées sont
+        // reflétées. En mouvement réduit on garde un décor fixe.
+        var fixe=Reglages.mouvementReduit();
+        for(var j=0;j<(fixe?2:lampes.length);j++){
+          var d=fixe?6+j*2*LAMPE_ECART_M:position-lampes[j].z-.46;
+          if(d<.7)break;
+          if(!fixe && !lampes[j].passee)continue;
+          var k=4.5/d,u=269+46*k,y=91-39*k;
           g.drawImage(tache('retro','rgba(255,230,173,.44)','rgba(255,230,173,0)'),u-36*k,y-49*k,78*k,98*k);
           rect('#192532',u-4*k,y-8*k,12*k,16*k);
           rect('#f6dfb4',u-2*k,y-5*k,8*k,10*k);
@@ -5734,13 +6103,16 @@
         else g.rect(0,0,440,208);
         sectionArriere(fin,true);g.clip('evenodd');
         rect('#566374',0,0,440,208);
-        pan('#d4d7cf',246,90,480,-25);
+        pan(a.style.halle.haut,246,90,480,-25);
+        pan(a.style.halle.bas,389,-56,415,-56);
         pan(teinte,463,-41,463,221);
         pan(a.style.teinte,463,35,463,55);
         pan('#9a9d9a',-70,246,519,246);
         pan('#243543',-9,189,469,220);
         pan('#b8b8ae',-55,267,518,201);
-        pan('#fff4cd',360,-56,383,-56);
+        pan('#283844',355,-56,388,-56);
+        pan(a.style.halle===halles[2]?'#dcf7ff':'#fff4cd',360,-56,383,-56);
+        pan('rgba(255,250,231,.12)',-7,267,79,267);
         pan('#768084',463,211,463,221);
         // Dalles, bordure de sécurité, nez métallique et gaine sous le quai.
         for(var d=decalage+DEPART_QUAI;d>=Math.max(5.7,debut);d-=3.5){
@@ -5831,9 +6203,13 @@
         }else g.fillStyle=ombre;
         g.beginPath();g.moveTo(-32,-64);g.lineTo(269,91);g.lineTo(-32,211);g.fill();
       }
-      var l=g.createLinearGradient(0,0,80,208);
-      l.addColorStop(0,'rgba(239,249,255,.3)');l.addColorStop(.55,'rgba(230,245,255,0)');
-      l.addColorStop(1,'rgba(14,32,49,.24)');rect(l,0,0,440,208);
+      if(!refletMiroir){
+        refletMiroir=g.createLinearGradient(0,0,80,208);
+        refletMiroir.addColorStop(0,'rgba(239,249,255,.3)');
+        refletMiroir.addColorStop(.55,'rgba(230,245,255,0)');
+        refletMiroir.addColorStop(1,'rgba(14,32,49,.24)');
+      }
+      rect(refletMiroir,0,0,440,208);
       g.restore();
     }
 
